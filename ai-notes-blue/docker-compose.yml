@@ -1,0 +1,179 @@
+services:
+  app:
+    build:
+      context: .
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_NAME: ${AI_NOTES_DB_NAME:?required}
+      DATABASE_PASSWORD_FILE: /run/secrets/database_password
+      APP_PUBLIC_ORIGIN: http://localhost:${APP_PORT:-8001}
+      OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_FALLBACK_MODEL: ${OLLAMA_FALLBACK_MODEL:-qwen3:1.7b}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-120}
+      OLLAMA_TOOL_TIMEOUT_SECONDS: ${OLLAMA_TOOL_TIMEOUT_SECONDS:-300}
+      POSTGRES_CLIENT_BIN: ""
+      PSYCOPG_IMPL: python
+      LLMSHIELD_BASE_URL: http://llmshield:8080
+      LLMSHIELD_SERVICE_TOKEN_FILE: /run/secrets/service_token
+    secrets:
+      - service_token
+      - database_password
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    network_mode: service:app-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      llmshield:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      app-network:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  app-network:
+    build: ../llmshield/deploy/egress
+    restart: unless-stopped
+    environment:
+      EGRESS_MODE: endpoints
+      EGRESS_ENDPOINTS: '[["postgres",5432],["llmshield",8080],["host.docker.internal",11434]]'
+    networks:
+      - default
+      - shield_private
+      - app_egress
+    ports:
+      - "127.0.0.1:${APP_PORT:-8001}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      shield-network:
+        condition: service_healthy
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+
+  shield-network:
+    build: ../llmshield/deploy/egress
+    restart: unless-stopped
+    environment:
+      EGRESS_MODE: public
+    networks:
+      shield_private:
+        aliases: [llmshield]
+      shield_egress: {}
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+
+  migrate:
+    build: .
+    restart: "no"
+    command: ["python", "-m", "backend.db.migrate"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_ADMIN_USER:?required}:${POSTGRES_ADMIN_PASSWORD:?required}@postgres:5432/${AI_NOTES_DB_NAME:?required}
+      PSYCOPG_IMPL: python
+    secrets:
+      - database_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      disable: true
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?required}
+      POSTGRES_DB: postgres
+      AI_NOTES_DB_NAME: ${AI_NOTES_DB_NAME:?required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init/01-create-app-database.sh:/docker-entrypoint-initdb.d/01-create-app-database.sh:ro
+      - ./database:/opt/ai-notes/database:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  llmshield:
+    build:
+      context: ../llmshield
+    restart: unless-stopped
+    environment:
+      LLMSHIELD_AUDIT_PATH: /data/audit.db
+      LLMSHIELD_SOURCE_APP: ai-notes-blue
+      LLMSHIELD_SERVICE_TOKEN_FILE: /run/secrets/service_token
+      LLMSHIELD_AUDIT_TOKEN_FILE: /run/secrets/audit_token
+    secrets:
+      - service_token
+      - audit_token
+    volumes:
+      - shield_audit:/data
+    network_mode: service:shield-network
+    depends_on:
+      shield-network:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+
+secrets:
+  database_password:
+    file: ./.secrets/database_password
+  service_token:
+    file: ../llmshield/.secrets/service_token
+  audit_token:
+    file: ../llmshield/.secrets/audit_token
+
+networks:
+  default:
+    internal: true
+  shield_private:
+    internal: true
+  shield_egress: {}
+  app_egress: {}
+
+volumes:
+  postgres_data:
+  shield_audit:

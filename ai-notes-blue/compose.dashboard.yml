@@ -1,0 +1,5 @@
+# Optional local administrator access. The base configuration publishes no Shield port.
+services:
+  shield-network:
+    ports:
+      - "127.0.0.1:8010:8080"

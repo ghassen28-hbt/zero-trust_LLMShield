@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llmshield"
+version = "0.1.0"
+description = "Independent security decisions for untrusted LLM outputs"
+requires-python = ">=3.12"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "httpx>=0.27,<1", "nh3>=0.2.21,<1", "sqlglot>=26,<30", "pydantic>=2.9,<3"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["llmshield*"]

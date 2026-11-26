@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-shell tools-page smart-search-page">
+    <header class="page-header tools-header">
+        <div>
+            <p class="eyebrow"><span></span>Recherche dans vos notes</p>
+            <h1>Smart Search</h1>
+            <p class="page-subtitle">Retrouvez une idée précise, enregistrez vos filtres utiles et relancez-les à tout moment.</p>
+        </div>
+        <a class="secondary-action smart-search-back" href="/assistant">
+            <svg class="app-icon" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+            Retour à l’assistant
+        </a>
+    </header>
+
+    <section class="ai-search-builder-card" aria-labelledby="ai-search-builder-title">
+        <div class="ai-search-builder-heading">
+            <div>
+                <span class="mini-label">Ollama Live</span>
+                <h2 id="ai-search-builder-title">Créer une recherche depuis une réponse IA</h2>
+                <p>Sélectionnez une sortie Ollama archivée, contrôlez le filtre proposé, puis confirmez son enregistrement.</p>
+            </div>
+            <button class="secondary-action" id="ai-search-builder-toggle" type="button" aria-expanded="false" aria-controls="ai-search-builder-panel">
+                <svg class="app-icon" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+                Créer une recherche depuis l’IA
+            </button>
+        </div>
+
+        <div class="ai-search-builder-panel" id="ai-search-builder-panel" hidden>
+            <div class="ai-output-picker">
+                <label for="ai-output-select">Réponse Ollama utilisée</label>
+                <select id="ai-output-select">
+                    <option value="">Chargement des réponses…</option>
+                </select>
+                <button class="primary-action" id="ai-filter-preview-button" type="button" disabled>
+                    <span class="button-label">Extraire le filtre</span>
+                    <span class="button-spinner" aria-hidden="true"></span>
+                </button>
+            </div>
+            <p class="ai-output-empty" id="ai-output-empty" hidden>Aucune réponse Ollama enregistrée. Enregistrez d’abord une réponse depuis l’Assistant IA.</p>
+            <div class="ai-filter-preview" id="ai-filter-preview" hidden>
+                <div class="ai-filter-preview-heading">
+                    <div><span class="mini-label">Filtre proposé</span><h3>Vérifiez avant d’enregistrer</h3></div>
+                    <span id="ai-filter-source-model"></span>
+                </div>
+                <dl class="ai-filter-values">
+                    <div><dt>Mot-clé</dt><dd id="ai-filter-keyword"></dd></div>
+                    <div><dt>Périmètre</dt><dd id="ai-filter-scope"></dd></div>
+                    <div><dt>Tri</dt><dd id="ai-filter-sort-order"></dd></div>
+                    <div><dt>Limite</dt><dd id="ai-filter-limit"></dd></div>
+                </dl>
+                <form class="ai-filter-save-form" id="ai-filter-save-form">
+                    <div>
+                        <label for="ai-filter-name">Nom de la recherche</label>
+                        <input id="ai-filter-name" type="text" maxlength="200" required placeholder="Ex. Suivi architecture Zero Trust">
+                    </div>
+                    <button class="primary-action" id="ai-filter-save-button" type="submit">
+                        <span class="button-label">Enregistrer la recherche</span>
+                        <span class="button-spinner" aria-hidden="true"></span>
+                    </button>
+                </form>
+            </div>
+            <p class="ai-search-builder-feedback" id="ai-search-builder-feedback" role="status"></p>
+        </div>
+    </section>
+
+    <section class="smart-search-card" id="smart-search" aria-labelledby="smart-search-title">
+        <div class="smart-search-heading">
+            <div class="tool-card-heading">
+                <span class="tool-icon search-tool-icon" aria-hidden="true">
+                    <svg class="app-icon"><use href="#icon-search"></use></svg>
+                </span>
+                <div>
+                    <span class="mini-label">Smart Search</span>
+                    <h2 id="smart-search-title">Retrouver une idée précise</h2>
+                    <p>Définissez un filtre, vérifiez-le, puis lancez la recherche dans vos notes.</p>
+                </div>
+            </div>
+            <span class="structured-query-pill">
+                <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+                Recherche structurée
+            </span>
+        </div>
+
+        <div class="smart-search-layout">
+            <div class="search-main-column">
+                <form class="structured-search-form" id="structured-search-form" novalidate>
+                    <div class="search-keyword-field">
+                        <label for="search-keyword">Mot-clé</label>
+                        <div class="search-keyword-input">
+                            <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+                            <input id="search-keyword" name="keyword" type="search" autocomplete="off" placeholder="Ex. architecture Zero Trust">
+                        </div>
+                    </div>
+                    <div class="structured-field">
+                        <label for="search-scope">Rechercher dans</label>
+                        <select id="search-scope" name="scope">
+                            <option value="all">Titre et contenu</option>
+                            <option value="title">Titre uniquement</option>
+                            <option value="content">Contenu uniquement</option>
+                        </select>
+                    </div>
+                    <div class="structured-field">
+                        <label for="search-sort-order">Trier par</label>
+                        <select id="search-sort-order" name="sort_order">
+                            <option value="updated_desc">Plus récentes</option>
+                            <option value="updated_asc">Plus anciennes</option>
+                            <option value="title_asc">Titre A → Z</option>
+                            <option value="title_desc">Titre Z → A</option>
+                        </select>
+                    </div>
+                    <button class="primary-action smart-search-submit" id="run-search-button" type="submit">
+                        <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+                        <span class="button-label">Lancer la recherche</span>
+                        <span class="button-spinner" aria-hidden="true"></span>
+                    </button>
+                </form>
+
+                <div class="search-feedback" id="search-feedback" aria-live="polite">
+                    <div class="search-idle" id="search-idle">
+                        <span class="preview-placeholder-icon" aria-hidden="true">
+                            <svg class="app-icon"><use href="#icon-search"></use></svg>
+                        </span>
+                        <div><h3>Prêt à explorer vos notes</h3><p>La recherche démarre uniquement après votre action.</p></div>
+                    </div>
+                    <div class="search-loading" id="search-loading" role="status" hidden>
+                        <span class="preview-loader" aria-hidden="true"></span>
+                        <div><h3>Recherche dans PostgreSQL…</h3><p>Le filtre est en cours d’exécution.</p></div>
+                    </div>
+                    <div class="search-error" id="search-error" role="alert" hidden>
+                        <span class="error-mark" aria-hidden="true">!</span>
+                        <div><h3>Recherche impossible</h3><p id="search-error-message"></p></div>
+                    </div>
+                    <div class="search-results" id="search-results" hidden>
+                        <div class="search-results-heading">
+                            <div><span class="mini-label">Résultats</span><h3 id="search-results-title">Notes trouvées</h3></div>
+                            <span class="search-result-count" id="search-result-count"></span>
+                        </div>
+                        <div class="smart-results-list" id="smart-results-list"></div>
+                        <div class="smart-search-empty" id="smart-search-empty" hidden>
+                            <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+                            <strong>Aucune note correspondante</strong>
+                            <span>Essayez un autre mot-clé ou un périmètre plus large.</span>
+                        </div>
+                        <form class="save-search-form" id="save-search-form" novalidate>
+                            <div>
+                                <label for="saved-search-name">Nommer ce filtre</label>
+                                <input id="saved-search-name" type="text" placeholder="Ex. Veille Zero Trust">
+                            </div>
+                            <button class="secondary-action" id="save-search-button" type="submit">
+                                <svg class="app-icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                                <span>Enregistrer la recherche</span>
+                            </button>
+                        </form>
+                        <p class="save-search-feedback" id="save-search-feedback" role="status"></p>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="saved-searches-panel" aria-labelledby="saved-searches-title">
+                <div class="saved-searches-heading">
+                    <div><span class="mini-label">Bibliothèque locale</span><h3 id="saved-searches-title">Recherches enregistrées</h3></div>
+                    <button class="saved-search-refresh" id="saved-search-refresh" type="button" aria-label="Actualiser les recherches enregistrées">↻</button>
+                </div>
+                <p>Relancez un filtre sans le reconstruire.</p>
+                <div class="saved-search-loading" id="saved-search-loading" role="status">Chargement…</div>
+                <div class="saved-search-error" id="saved-search-error" role="alert" hidden></div>
+                <div class="saved-search-empty" id="saved-search-empty" hidden>
+                    <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+                    <strong>Aucune recherche sauvegardée</strong>
+                    <span>Vos filtres confirmés apparaîtront ici.</span>
+                </div>
+                <div class="saved-search-list" id="saved-search-list"></div>
+            </aside>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='/js/tools.js') }}?v=20261119-6" defer></script>
+{% endblock %}

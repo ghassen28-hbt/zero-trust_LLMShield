@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-shell auth-page">
+    <section class="auth-card" aria-labelledby="login-title">
+        <a class="auth-brand" href="/" aria-label="AI Notes, accueil">
+            <span class="brand-mark" aria-hidden="true"><svg class="app-icon"><use href="#icon-sparkles"></use></svg></span>
+            <span>AI Notes</span>
+        </a>
+        <p class="eyebrow">AI Notes · Organisation</p>
+        <h1 id="login-title">Connexion</h1>
+        <p class="page-subtitle">Connectez-vous à votre espace de travail.</p>
+        <form id="login-form" novalidate>
+            <label for="login-email">Adresse e-mail</label>
+            <input id="login-email" name="email" type="email" autocomplete="username" required>
+            <label for="login-password">Mot de passe</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+            <p id="login-error" role="alert" hidden></p>
+            <button class="primary-action" type="submit">Se connecter</button>
+        </form>
+        <p class="auth-switch">Vous n’avez pas encore de compte ? <a href="/signup">Créer un compte avec une invitation <span aria-hidden="true">→</span></a></p>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='/js/auth.js') }}?v=20261119-1" defer></script>
+{% endblock %}

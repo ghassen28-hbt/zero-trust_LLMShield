@@ -1,0 +1,51 @@
+services:
+  llmshield:
+    build: .
+    restart: unless-stopped
+    environment:
+      LLMSHIELD_AUDIT_PATH: /data/audit.db
+      LLMSHIELD_SERVICE_TOKEN_FILE: /run/secrets/service_token
+      LLMSHIELD_AUDIT_TOKEN_FILE: /run/secrets/audit_token
+    secrets:
+      - service_token
+      - audit_token
+    volumes:
+      - audit_data:/data
+    network_mode: service:shield-network
+    depends_on:
+      shield-network:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+  shield-network:
+    build: ./deploy/egress
+    restart: unless-stopped
+    environment:
+      EGRESS_MODE: public
+    networks:
+      egress:
+        aliases: [llmshield]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+secrets:
+  service_token:
+    file: ./.secrets/service_token
+  audit_token:
+    file: ./.secrets/audit_token
+volumes:
+  audit_data:
+networks:
+  egress: {}

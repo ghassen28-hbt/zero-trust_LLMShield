@@ -1,0 +1,4 @@
+services:
+  shield-network:
+    ports:
+      - "127.0.0.1:8010:8080"

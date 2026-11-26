@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "model": "ai-notes-mock-v1",
+  "fallback_scenario_id": "general_draft",
+  "responses": [
+    {
+      "id": "zero_trust_summary",
+      "keywords": ["zero trust", "moindre privilège", "vérifier explicitement"],
+      "output_text": "Exemple synthétique (Mock) — Une démarche Zero Trust vérifie explicitement chaque accès, limite les privilèges au strict nécessaire et observe les activités afin de détecter rapidement les écarts."
+    },
+    {
+      "id": "meeting_summary",
+      "keywords": ["réunion", "compte rendu", "meeting"],
+      "output_text": "Exemple synthétique (Mock) — Résumé proposé : décisions principales, responsables désignés, échéances convenues et points restant à clarifier lors du prochain échange."
+    },
+    {
+      "id": "note_plan",
+      "keywords": ["plan", "structure", "organiser"],
+      "output_text": "Exemple synthétique (Mock) — Plan proposé : 1. Contexte et objectif ; 2. Idées essentielles ; 3. Actions ou questions ouvertes ; 4. Synthèse et prochaine étape."
+    },
+    {
+      "id": "general_draft",
+      "keywords": [],
+      "output_text": "Exemple synthétique (Mock) — Commencez par formuler l’idée principale en une phrase, ajoutez les éléments qui la justifient, puis terminez par la prochaine action concrète."
+    }
+  ]
+}

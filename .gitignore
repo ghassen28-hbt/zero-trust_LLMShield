@@ -1,0 +1,17 @@
+/ai-notes/
+**/.env
+**/.env.*
+!**/.env.example
+**/.secrets/
+**/.backups/
+**/.artifacts/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/*.pyc
+**/*.egg-info/
+**/*.db
+**/*.db-*
+**/node_modules/
+**/.coverage
+**/htmlcov/

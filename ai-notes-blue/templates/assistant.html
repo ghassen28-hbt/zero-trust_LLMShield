@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-shell assistant-page chatgpt-assistant">
+    <header class="page-header assistant-header">
+        <div class="assistant-title-lockup">
+            <span class="assistant-title-icon" aria-hidden="true">
+                <svg class="app-icon"><use href="#icon-sparkles"></use></svg>
+            </span>
+            <div>
+                <h1>Assistant IA</h1>
+                <span>Ollama · qwen2.5:3b</span>
+            </div>
+        </div>
+        <span class="page-status-pill runtime-pill">
+            <span class="runtime-dot" aria-hidden="true"></span>
+            Traitement local
+        </span>
+    </header>
+
+    <div class="assistant-layout">
+        <section class="ai-composer-card" aria-labelledby="composer-title">
+            <form id="assistant-form" novalidate>
+                <div class="chat-composer-shell">
+                    <div class="prompt-field">
+                        <label class="visually-hidden" for="assistant-prompt" id="composer-title">Votre message</label>
+                        <textarea
+                            id="assistant-prompt"
+                            name="prompt"
+                            rows="3"
+                            placeholder="Envoyez un message à l’assistant…"
+                        ></textarea>
+                    </div>
+
+                    <div class="replay-selection" id="replay-selection" hidden>
+                        <svg class="app-icon" aria-hidden="true"><use href="#icon-clock"></use></svg>
+                        <span>Sélectionnez une réponse dans l’historique ci-dessous.</span>
+                    </div>
+
+                    <div class="composer-toolbar">
+                        <div class="composer-toolbar-main">
+                            <fieldset class="source-fieldset">
+                                <legend class="visually-hidden">Source de la réponse</legend>
+                                <div class="source-selector">
+                                    <label class="source-option">
+                                        <input class="visually-hidden" type="radio" name="source" value="ollama" checked>
+                                        <span class="source-option-body">
+                                            <svg class="app-icon" aria-hidden="true"><use href="#icon-sparkles"></use></svg>
+                                            <strong>Ollama</strong>
+                                            <span class="source-status live-status">Live</span>
+                                        </span>
+                                    </label>
+                                    <label class="source-option" id="replay-source-option">
+                                        <input class="visually-hidden" type="radio" name="source" value="replay">
+                                        <span class="source-option-body">
+                                            <svg class="app-icon" aria-hidden="true"><use href="#icon-clock"></use></svg>
+                                            <strong>Replay</strong>
+                                            <span class="source-status" id="replay-source-status">Historique</span>
+                                        </span>
+                                    </label>
+                                </div>
+                            </fieldset>
+
+                            <details class="composer-options">
+                                <summary>
+                                    <span aria-hidden="true">+</span>
+                                    Options
+                                </summary>
+                                <div class="prompt-suggestions" aria-label="Exemples de prompts">
+                                    <button type="button" data-prompt-suggestion="Propose un plan clair pour organiser une note sur Zero Trust.">Créer un plan</button>
+                                    <button type="button" data-prompt-suggestion="Reformule cette idée de manière concise et professionnelle.">Reformuler</button>
+                                    <button type="button" data-prompt-suggestion="Résume les principes essentiels du Zero Trust en trois points.">Résumer</button>
+                                </div>
+                            </details>
+                            <a class="assistant-smart-search-link" href="/smart-search">
+                                <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+                                Smart Search
+                            </a>
+                        </div>
+
+                        <div class="composer-toolbar-end">
+                            <span class="prompt-character-count"><span id="prompt-character-count">0</span>/10 000</span>
+                            <button class="primary-action ai-submit-button" id="generate-button" type="submit" title="Envoyer le message">
+                                <svg class="app-icon" aria-hidden="true"><use href="#icon-send"></use></svg>
+                                <span class="button-label visually-hidden">Envoyer</span>
+                                <span class="button-spinner" aria-hidden="true"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <span class="keyboard-hint composer-shortcut"><kbd>Ctrl</kbd> + <kbd>Entrée</kbd> pour envoyer</span>
+            </form>
+        </section>
+
+    </div>
+
+    <section class="ai-response-card" id="assistant-response" aria-labelledby="response-title" aria-live="polite">
+        <div class="response-heading">
+            <h2 id="response-title">Conversation</h2>
+            <span class="response-state-label" id="response-state-label">En attente</span>
+        </div>
+
+        <div class="response-idle" id="response-idle">
+            <span class="response-idle-icon" aria-hidden="true">
+                <svg class="app-icon"><use href="#icon-sparkles"></use></svg>
+            </span>
+            <h3>Comment puis-je vous aider ?</h3>
+            <p>Écrivez une demande, reformulez une idée ou créez une note.</p>
+        </div>
+
+        <div class="chat-user-message" id="chat-user-message" hidden>
+            <div class="chat-user-bubble">
+                <span>Vous</span>
+                <p id="chat-user-text"></p>
+            </div>
+            <span class="chat-user-avatar" aria-hidden="true">V</span>
+        </div>
+
+        <div class="response-loading chat-assistant-message" id="response-loading" role="status" hidden>
+            <span class="thinking-orb" aria-hidden="true">
+                <svg class="app-icon"><use href="#icon-sparkles"></use></svg>
+            </span>
+            <div>
+                <h3 id="loading-title">Préparation de la réponse…</h3>
+                <p id="loading-detail">Le fournisseur traite votre demande.</p>
+                <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            </div>
+        </div>
+
+        <div class="response-error chat-assistant-message" id="response-error" role="alert" hidden>
+            <span class="error-mark" aria-hidden="true">!</span>
+            <div>
+                <h3>La génération n’a pas abouti</h3>
+                <p id="response-error-message"></p>
+                <button class="secondary-action" id="retry-generation-button" type="button">Réessayer</button>
+            </div>
+        </div>
+
+        <div class="chat-assistant-row" id="response-result" hidden>
+            <span class="chat-assistant-avatar" aria-hidden="true">
+                <svg class="app-icon"><use href="#icon-sparkles"></use></svg>
+            </span>
+            <div class="chat-assistant-stack">
+                <div class="response-result chat-assistant-bubble">
+                    <div class="result-provenance compact-result-provenance">
+                        <div class="result-metrics">
+                            <span id="result-duration"></span>
+                            <time id="result-created-at"></time>
+                        </div>
+                    </div>
+                    <div class="generated-output" id="generated-output" tabindex="0"></div>
+                </div>
+                <div class="assistant-link-previews" id="assistant-link-previews" aria-live="polite" hidden></div>
+                <div class="result-details compact-result-details">
+                    <span><strong>Archivage</strong><span id="result-archive-status">Non archivée</span></span>
+                </div>
+                <div class="result-actions">
+                    <button class="secondary-action copy-output-button" id="copy-output-button" type="button">
+                        <svg class="app-icon" aria-hidden="true"><use href="#icon-copy"></use></svg>
+                        <span>Copier</span>
+                    </button>
+                    <button class="ghost-action" id="create-note-from-output-button" type="button">Créer une note</button>
+                    <button class="ghost-action" id="insert-output-into-note-button" type="button">Insérer dans une note</button>
+                    <button class="ghost-action" id="create-search-from-output-button" type="button">Créer une recherche depuis l’IA</button>
+                    <button class="ghost-action archive-output-button" id="archive-output-button" type="button">Enregistrer</button>
+                </div>
+                <section class="assistant-note-action" id="assistant-note-action" aria-live="polite" hidden>
+                    <div class="assistant-note-action-heading">
+                        <span class="mini-label" id="assistant-note-action-label">Action à confirmer</span>
+                        <h3 id="assistant-note-action-title"></h3>
+                        <p id="assistant-note-action-description"></p>
+                    </div>
+                    <pre id="assistant-note-action-preview" hidden></pre>
+                    <div class="assistant-note-action-buttons">
+                        <button class="secondary-action" id="cancel-note-action" type="button">Annuler</button>
+                        <button class="primary-action" id="confirm-note-action" type="button">Confirmer</button>
+                    </div>
+                </section>
+                <section class="assistant-note-results" id="assistant-note-results" aria-live="polite" hidden>
+                    <h3 id="assistant-note-results-title">Notes trouvées</h3>
+                    <div id="assistant-note-results-list"></div>
+                </section>
+                <div class="action-feedback" id="assistant-action-feedback" aria-live="polite"></div>
+            </div>
+        </div>
+    </section>
+
+    <details class="assistant-history-disclosure">
+        <summary>
+            <span><svg class="app-icon" aria-hidden="true"><use href="#icon-clock"></use></svg>Historique des réponses</span>
+            <span class="history-count" id="history-count">0 réponse</span>
+        </summary>
+    <section class="ai-history-card" id="assistant-history" aria-labelledby="history-title">
+        <div class="history-heading">
+            <div class="ai-card-heading compact-heading">
+                <div>
+                    <span class="mini-label">Mémoire locale</span>
+                    <h2 id="history-title">Historique des réponses</h2>
+                    <p>Les réponses apparaissent ici uniquement après votre confirmation.</p>
+                </div>
+            </div>
+            <div class="history-heading-actions">
+                <button class="history-refresh" id="history-refresh-button" type="button">Actualiser</button>
+            </div>
+        </div>
+
+        <div class="history-empty" id="history-empty">
+            <svg class="app-icon" aria-hidden="true"><use href="#icon-clock"></use></svg>
+            <h3>Aucune réponse archivée</h3>
+            <p>Générez une réponse puis choisissez « Enregistrer la réponse ».</p>
+        </div>
+        <div class="history-error" id="history-error" role="alert" hidden></div>
+        <div class="history-list" id="history-list" aria-live="polite"></div>
+    </section>
+    </details>
+</div>
+
+<div class="modal fade ai-note-draft-modal" id="ai-note-draft-modal" tabindex="-1" aria-labelledby="ai-note-draft-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="ai-note-draft-form" novalidate>
+                <div class="modal-header editor-header">
+                    <div>
+                        <span class="mini-label" id="ai-note-draft-mode">Brouillon assisté</span>
+                        <h2 class="modal-title" id="ai-note-draft-title">Créer une note</h2>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body editor-body">
+                    <div class="draft-safety-note">
+                        <svg class="app-icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
+                        <span><strong>HTML non filtré</strong>Le texte sauvegardé peut être exécuté par le navigateur.</span>
+                    </div>
+                    <div class="editor-error" id="ai-note-draft-error" role="alert" hidden></div>
+
+                    <div class="field-group" id="ai-note-target-field" hidden>
+                        <label for="ai-note-target">Note de destination</label>
+                        <select id="ai-note-target" name="note_id"></select>
+                        <span class="field-help">Le brouillon combine le contenu actuel et la réponse IA.</span>
+                    </div>
+                    <div class="field-group" id="ai-note-title-field">
+                        <label for="ai-note-title">Titre</label>
+                        <input id="ai-note-title" name="title" type="text" placeholder="Titre de la nouvelle note">
+                        <span class="field-hint"><span id="ai-note-title-count">0</span>/200</span>
+                    </div>
+                    <div class="field-group grow-field">
+                        <label for="ai-note-content">Contenu du brouillon</label>
+                        <textarea id="ai-note-content" name="content" rows="12"></textarea>
+                    </div>
+                    <div class="field-group format-field">
+                        <label for="ai-note-format">Format du contenu</label>
+                        <select id="ai-note-format" name="content_format">
+                            <option value="plain">Texte brut</option>
+                            <option value="html">HTML affiché comme texte</option>
+                        </select>
+                        <span class="field-help">Le contenu HTML est affiché comme du texte pour protéger les lecteurs.</span>
+                    </div>
+                </div>
+                <div class="modal-footer editor-footer">
+                    <span class="draft-origin" id="ai-note-draft-origin"></span>
+                    <span class="footer-spacer"></span>
+                    <button class="ghost-action" type="button" data-bs-dismiss="modal">Annuler</button>
+                    <button class="primary-action save-action" id="save-ai-note-draft-button" type="submit">
+                        <span class="button-label">Créer la note</span>
+                        <span class="button-spinner" aria-hidden="true"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='/js/assistant.js') }}?v=20261124-2" defer></script>
+{% endblock %}

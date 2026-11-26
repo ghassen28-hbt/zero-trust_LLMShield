@@ -1,0 +1,550 @@
+"use strict";
+
+const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+});
+
+const state = {
+    allowEditorClose: false,
+    currentNote: null,
+    dirty: false,
+    loadingEditor: false,
+    reopenEditorAfterDeleteCancel: false,
+    searchTimer: null,
+};
+
+const elements = {
+    clearSearchButton: document.querySelector("#clear-search-button"),
+    confirmDeleteButton: document.querySelector("#confirm-delete-button"),
+    deleteError: document.querySelector("#delete-error"),
+    deleteNoteButton: document.querySelector("#delete-note-button"),
+    deleteNoteModal: document.querySelector("#delete-note-modal"),
+    deleteNoteName: document.querySelector("#delete-note-name"),
+    editorError: document.querySelector("#editor-error"),
+    editorModeLabel: document.querySelector("#editor-mode-label"),
+    editorStatus: document.querySelector("#editor-status"),
+    editorTitle: document.querySelector("#note-editor-title"),
+    emptyNewNoteButton: document.querySelector("#empty-new-note-button"),
+    emptyState: document.querySelector("#empty-state"),
+    feedbackRegion: document.querySelector("#feedback-region"),
+    form: document.querySelector("#note-form"),
+    format: document.querySelector("#note-format"),
+    newNoteButton: document.querySelector("#new-note-button"),
+    noResultsState: document.querySelector("#no-results-state"),
+    noteContent: document.querySelector("#note-content"),
+    safePreview: document.querySelector("#note-safe-preview"),
+    safePreviewWrap: document.querySelector("#note-safe-preview-wrap"),
+    noteCount: document.querySelector("#note-count"),
+    noteEditorModal: document.querySelector("#note-editor-modal"),
+    noteId: document.querySelector("#note-id"),
+    notesGrid: document.querySelector("#notes-grid"),
+    saveNoteButton: document.querySelector("#save-note-button"),
+    searchForm: document.querySelector("#notes-search-form"),
+    searchInput: document.querySelector("#notes-search-input"),
+    sharingInputs: [...document.querySelectorAll('#note-sharing input[name="access_roles"]')],
+    sharingSummary: document.querySelector("#note-sharing-summary"),
+    title: document.querySelector("#note-title"),
+    titleCharacterCount: document.querySelector("#title-character-count"),
+};
+
+let editorModal;
+let deleteModal;
+const currentRole = elements.form.dataset.userRole;
+const currentUserId = Number(elements.form.dataset.userId);
+const allowedRoles = new Set(JSON.parse(elements.form.dataset.allowedRoles || "[]"));
+const roleNames = {director: "Directeurs", supervisor: "Superviseurs", employee: "Employés"};
+
+function selectedSharingRoles() {
+    return elements.sharingInputs.filter((input) => input.checked).map((input) => input.value);
+}
+
+function refreshSharingControls(disabled = false) {
+    const controls = Object.fromEntries(elements.sharingInputs.map((input) => [input.value, input]));
+    const editable = !state.currentNote || state.currentNote.created_by_user_id === currentUserId;
+    if (editable && currentRole === "director") {
+        controls.director.checked = true;
+        if (!controls.supervisor.checked) controls.employee.checked = false;
+    } else if (editable && currentRole === "supervisor") {
+        controls.director.checked = true;
+        controls.supervisor.checked = true;
+    }
+    for (const input of elements.sharingInputs) {
+        const fixed = (input.value === "director" && currentRole !== "employee")
+            || (input.value === "supervisor" && currentRole === "supervisor");
+        input.disabled = disabled || fixed || !allowedRoles.has(input.value)
+            || (currentRole === "director" && input.value === "employee" && !controls.supervisor.checked);
+    }
+    const selected = selectedSharingRoles();
+    elements.sharingSummary.textContent = selected.length === 3
+        ? "Toute l’organisation peut consulter cette note."
+        : selected.length ? `Visible par : ${selected.map((role) => roleNames[role]).join(" + ")}.`
+            : "Note privée : vous seul pouvez la consulter.";
+}
+
+function setSharingRoles(roles) {
+    for (const input of elements.sharingInputs) input.checked = roles.includes(input.value);
+    refreshSharingControls();
+}
+
+function defaultSharingRoles() {
+    const defaults = currentRole === "employee"
+        ? ["director", "supervisor", "employee"] : ["director", "supervisor"];
+    return defaults.filter((role) => allowedRoles.has(role));
+}
+
+function formatDate(value) {
+    const parsedDate = new Date(value);
+    return Number.isNaN(parsedDate.getTime())
+        ? ""
+        : dateFormatter.format(parsedDate);
+}
+
+function formatServerDates(root = document) {
+    root.querySelectorAll("[data-local-date]").forEach((element) => {
+        const value = element.getAttribute("datetime");
+        if (value) {
+            element.textContent = formatDate(value);
+        }
+    });
+}
+
+function setButtonBusy(button, busy) {
+    button.disabled = busy;
+    button.classList.toggle("is-loading", busy);
+    button.setAttribute("aria-busy", String(busy));
+}
+
+function setEditorControlsDisabled(disabled) {
+    elements.title.disabled = disabled;
+    elements.noteContent.disabled = disabled;
+    elements.format.disabled = disabled;
+    elements.saveNoteButton.disabled = disabled;
+    elements.deleteNoteButton.disabled = disabled;
+    refreshSharingControls(disabled);
+}
+
+function setEditorStatus(message, variant = "ready") {
+    const label = elements.editorStatus.querySelector("span:last-child");
+    label.textContent = message;
+    elements.editorStatus.dataset.state = variant;
+}
+
+function setDirty(dirty) {
+    state.dirty = dirty;
+    if (dirty) {
+        setEditorStatus("Modifications non enregistrées", "dirty");
+    }
+}
+
+function hideError(element) {
+    element.hidden = true;
+    element.textContent = "";
+}
+
+function showError(element, message) {
+    element.textContent = message;
+    element.hidden = false;
+}
+
+function showFeedback(variant, title, message) {
+    const alert = document.createElement("div");
+    const dot = document.createElement("span");
+    const body = document.createElement("div");
+    const heading = document.createElement("strong");
+    const detail = document.createElement("p");
+
+    alert.className = `app-alert app-alert-${variant} transient-alert`;
+    alert.setAttribute("role", variant === "danger" ? "alert" : "status");
+    dot.className = "alert-dot";
+    dot.setAttribute("aria-hidden", "true");
+    heading.textContent = title;
+    detail.textContent = message;
+    body.append(heading, detail);
+    alert.append(dot, body);
+    elements.feedbackRegion.replaceChildren(alert);
+
+    window.setTimeout(() => {
+        if (alert.isConnected) {
+            alert.remove();
+        }
+    }, 6000);
+}
+
+async function requestJson(url, options = {}) {
+    let response;
+    try {
+        const csrf = document.cookie.split(";").map((part) => part.trim())
+            .find((part) => part.startsWith("ai_notes_blue_csrf="))?.slice("ai_notes_blue_csrf=".length);
+        response = await fetch(url, {
+            ...options,
+            headers: {
+                Accept: "application/json",
+                ...(options.body ? {"Content-Type": "application/json"} : {}),
+                ...(options.method && options.method !== "GET" && csrf ? {"X-CSRF-Token": decodeURIComponent(csrf)} : {}),
+                ...options.headers,
+            },
+        });
+    } catch {
+        throw new Error("Le serveur ne répond pas. Vérifiez que l’application est démarrée.");
+    }
+
+    if (!response.ok) {
+        throw new Error(await response.text());
+    }
+
+    return response.status === 204 ? null : response.json();
+}
+
+function truncate(value, limit = 170) {
+    const normalized = value.replace(/\s+/g, " ").trim();
+    if (!normalized) {
+        return "Aucun contenu pour le moment.";
+    }
+    return normalized.length > limit
+        ? `${normalized.slice(0, limit - 1)}…`
+        : normalized;
+}
+
+function createNoteCard(note) {
+    const article = document.createElement("article");
+    const button = document.createElement("button");
+    const topLine = document.createElement("span");
+    const formatBadge = document.createElement("span");
+    const time = document.createElement("time");
+    const title = document.createElement("span");
+    const content = document.createElement("span");
+    const footer = document.createElement("span");
+    const footerLabel = document.createElement("span");
+    const arrow = document.createElement("span");
+
+    article.className = "note-card";
+    article.dataset.noteId = String(note.id);
+
+    button.className = "note-card-open";
+    button.type = "button";
+    button.dataset.noteId = String(note.id);
+    button.setAttribute("aria-label", `Ouvrir la note ${note.title}`);
+
+    topLine.className = "note-card-topline";
+    formatBadge.className = "format-badge";
+    formatBadge.textContent = note.content_format === "html" ? "HTML" : "Texte";
+    time.dateTime = note.updated_at;
+    time.textContent = formatDate(note.updated_at);
+    topLine.append(formatBadge, time);
+
+    title.className = "note-card-title";
+    title.textContent = note.title;
+    content.className = "note-card-content";
+    content.textContent = truncate(note.content);
+
+    footer.className = "note-card-footer";
+    footerLabel.textContent = "Ouvrir et modifier";
+    arrow.className = "note-card-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "→";
+    footer.append(footerLabel, arrow);
+
+    button.append(topLine, title, content, footer);
+    article.append(button);
+    return article;
+}
+
+function renderNotes(notes) {
+    const query = elements.searchInput.value.trim();
+    const fragment = document.createDocumentFragment();
+    notes.forEach((note) => fragment.append(createNoteCard(note)));
+    elements.notesGrid.replaceChildren(fragment);
+
+    elements.notesGrid.hidden = notes.length === 0;
+    elements.emptyState.hidden = notes.length > 0 || Boolean(query);
+    elements.noResultsState.hidden = notes.length > 0 || !query;
+    elements.noteCount.textContent = query
+        ? `${notes.length} résultat${notes.length === 1 ? "" : "s"}`
+        : `${notes.length} note${notes.length === 1 ? "" : "s"}`;
+}
+
+async function refreshNotes() {
+    const query = elements.searchInput.value.trim();
+    const parameters = new URLSearchParams({limit: "100"});
+    if (query) {
+        parameters.set("q", query);
+    }
+
+    elements.searchForm.setAttribute("aria-busy", "true");
+    elements.clearSearchButton.hidden = !query;
+    try {
+        const notes = await requestJson(`/api/notes?${parameters.toString()}`);
+        renderNotes(notes);
+    } catch (error) {
+        showFeedback("danger", "Liste non actualisée", error.message);
+    } finally {
+        elements.searchForm.removeAttribute("aria-busy");
+    }
+}
+
+function updateTitleCount() {
+    elements.titleCharacterCount.textContent = String(elements.title.value.length);
+}
+
+function resetEditor() {
+    elements.form.reset();
+    elements.safePreviewWrap.hidden = true;
+    elements.safePreview.removeAttribute("srcdoc");
+    setSharingRoles(defaultSharingRoles());
+    elements.form.classList.remove("was-validated");
+    elements.noteId.value = "";
+    elements.deleteNoteButton.hidden = true;
+    elements.editorModeLabel.textContent = "Nouvelle note";
+    elements.editorTitle.textContent = "Créer une note";
+    hideError(elements.editorError);
+    updateTitleCount();
+    setEditorControlsDisabled(false);
+    setDirty(false);
+    setEditorStatus("Prête à être rédigée", "ready");
+}
+
+function openNewNote() {
+    state.currentNote = null;
+    resetEditor();
+    editorModal.show();
+}
+
+async function openExistingNote(noteId) {
+    state.currentNote = null;
+    resetEditor();
+    state.loadingEditor = true;
+    elements.editorModeLabel.textContent = "Chargement";
+    elements.editorTitle.textContent = "Ouverture de la note…";
+    setEditorStatus("Chargement du contenu…", "loading");
+    setEditorControlsDisabled(true);
+    editorModal.show();
+
+    try {
+        const note = await requestJson(`/api/notes/${noteId}`);
+        state.currentNote = note;
+        elements.noteId.value = String(note.id);
+        elements.title.value = note.title;
+        elements.noteContent.value = note.content;
+        elements.format.value = note.content_format;
+        if (note.content_format === "html" && typeof note.rendered_html === "string") {
+            elements.safePreview.srcdoc = note.rendered_html;
+            elements.safePreviewWrap.hidden = false;
+        }
+        setSharingRoles(note.access_roles || []);
+        elements.deleteNoteButton.hidden = false;
+        elements.editorModeLabel.textContent = "Éditeur";
+        elements.editorTitle.textContent = "Modifier la note";
+        updateTitleCount();
+        setEditorControlsDisabled(false);
+        if (note.created_by_user_id !== currentUserId) {
+            setEditorControlsDisabled(true);
+            elements.deleteNoteButton.hidden = true;
+            elements.editorTitle.textContent = "Consulter la note";
+        }
+        setDirty(false);
+        setEditorStatus(note.created_by_user_id !== currentUserId
+            ? "Note partagée en lecture seule"
+            : `Enregistrée le ${formatDate(note.updated_at)}`, "saved");
+    } catch (error) {
+        showError(elements.editorError, error.message);
+        elements.editorTitle.textContent = "Note indisponible";
+        setEditorStatus("Échec du chargement", "error");
+        await refreshNotes();
+    } finally {
+        state.loadingEditor = false;
+    }
+}
+
+async function saveNote(event) {
+    event.preventDefault();
+    hideError(elements.editorError);
+    const isUpdate = Boolean(state.currentNote);
+    const payload = {
+        title: elements.title.value.trim(),
+        content: elements.noteContent.value,
+        content_format: elements.format.value,
+        access_roles: selectedSharingRoles(),
+    };
+
+    setButtonBusy(elements.saveNoteButton, true);
+    setEditorStatus("Enregistrement en cours…", "loading");
+    try {
+        const note = await requestJson(
+            isUpdate ? `/api/notes/${state.currentNote.id}` : "/api/notes",
+            {
+                method: isUpdate ? "PUT" : "POST",
+                body: JSON.stringify(payload),
+            }
+        );
+        state.currentNote = note;
+        elements.noteId.value = String(note.id);
+        elements.deleteNoteButton.hidden = false;
+        elements.editorModeLabel.textContent = "Éditeur";
+        elements.editorTitle.textContent = "Modifier la note";
+        setDirty(false);
+        setEditorStatus(`Enregistrée le ${formatDate(note.updated_at)}`, "saved");
+        await refreshNotes();
+        showFeedback(
+            "success",
+            isUpdate ? "Note mise à jour" : "Note créée",
+            "Vos modifications sont enregistrées dans PostgreSQL."
+        );
+    } catch (error) {
+        showError(elements.editorError, error.message);
+        setEditorStatus("Échec de l’enregistrement", "error");
+    } finally {
+        setButtonBusy(elements.saveNoteButton, false);
+    }
+}
+
+function requestDelete() {
+    if (!state.currentNote) {
+        return;
+    }
+
+    elements.deleteNoteName.textContent = state.currentNote.title;
+    hideError(elements.deleteError);
+    state.reopenEditorAfterDeleteCancel = true;
+    state.allowEditorClose = true;
+    elements.noteEditorModal.addEventListener(
+        "hidden.bs.modal",
+        () => {
+            state.allowEditorClose = false;
+            deleteModal.show();
+        },
+        {once: true}
+    );
+    editorModal.hide();
+}
+
+async function confirmDelete() {
+    if (!state.currentNote) {
+        return;
+    }
+
+    hideError(elements.deleteError);
+    setButtonBusy(elements.confirmDeleteButton, true);
+    try {
+        await requestJson(`/api/notes/${state.currentNote.id}`, {method: "DELETE"});
+        const deletedTitle = state.currentNote.title;
+        state.currentNote = null;
+        state.dirty = false;
+        state.reopenEditorAfterDeleteCancel = false;
+        deleteModal.hide();
+        await refreshNotes();
+        showFeedback(
+            "success",
+            "Note supprimée",
+            `« ${deletedTitle} » a été supprimée définitivement.`
+        );
+    } catch (error) {
+        showError(elements.deleteError, error.message);
+    } finally {
+        setButtonBusy(elements.confirmDeleteButton, false);
+    }
+}
+
+function initializeEditor() {
+    if (!window.bootstrap) {
+        showFeedback(
+            "danger",
+            "Éditeur indisponible",
+            "Les composants de l’interface n’ont pas pu être chargés. Actualisez la page."
+        );
+        return;
+    }
+
+    editorModal = new window.bootstrap.Modal(elements.noteEditorModal, {
+        backdrop: "static",
+        keyboard: true,
+    });
+    deleteModal = new window.bootstrap.Modal(elements.deleteNoteModal, {
+        backdrop: "static",
+        keyboard: true,
+    });
+
+    elements.newNoteButton?.addEventListener("click", openNewNote);
+    elements.emptyNewNoteButton?.addEventListener("click", openNewNote);
+    elements.form.addEventListener("submit", saveNote);
+    elements.deleteNoteButton.addEventListener("click", requestDelete);
+    elements.confirmDeleteButton.addEventListener("click", confirmDelete);
+    for (const input of elements.sharingInputs) {
+        input.addEventListener("change", () => {
+            if (currentRole === "director" && input.value === "employee" && input.checked) {
+                elements.sharingInputs.find((item) => item.value === "supervisor").checked = true;
+            }
+            refreshSharingControls();
+            setDirty(true);
+        });
+    }
+
+    elements.notesGrid.addEventListener("click", (event) => {
+        const button = event.target.closest(".note-card-open");
+        if (button) {
+            openExistingNote(button.dataset.noteId);
+        }
+    });
+
+    [elements.title, elements.noteContent, elements.format].forEach((field) => {
+        field.addEventListener("input", () => {
+            if (!state.loadingEditor) {
+                setDirty(true);
+            }
+        });
+    });
+    elements.title.addEventListener("input", () => {
+        elements.title.setCustomValidity("");
+        updateTitleCount();
+    });
+
+    elements.noteEditorModal.addEventListener("hide.bs.modal", (event) => {
+        if (
+            state.dirty
+            && !state.allowEditorClose
+            && !window.confirm("Fermer sans enregistrer vos modifications ?")
+        ) {
+            event.preventDefault();
+        }
+    });
+    elements.noteEditorModal.addEventListener("shown.bs.modal", () => {
+        if (!state.loadingEditor) {
+            elements.title.focus();
+        }
+    });
+    elements.deleteNoteModal.addEventListener("hidden.bs.modal", () => {
+        if (state.reopenEditorAfterDeleteCancel && state.currentNote) {
+            state.reopenEditorAfterDeleteCancel = false;
+            editorModal.show();
+        }
+    });
+
+    window.addEventListener("beforeunload", (event) => {
+        if (state.dirty) {
+            event.preventDefault();
+        }
+    });
+}
+
+elements.searchForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    window.clearTimeout(state.searchTimer);
+    refreshNotes();
+});
+
+elements.searchInput.addEventListener("input", () => {
+    elements.clearSearchButton.hidden = !elements.searchInput.value;
+    window.clearTimeout(state.searchTimer);
+    state.searchTimer = window.setTimeout(refreshNotes, 250);
+});
+
+elements.clearSearchButton.addEventListener("click", () => {
+    elements.searchInput.value = "";
+    elements.clearSearchButton.hidden = true;
+    elements.searchInput.focus();
+    refreshNotes();
+});
+
+formatServerDates();
+initializeEditor();

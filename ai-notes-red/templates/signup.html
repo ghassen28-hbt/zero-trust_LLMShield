@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-shell auth-page">
+    <section class="auth-card auth-card-signup" aria-labelledby="signup-title">
+        <a class="auth-brand" href="/login" aria-label="AI Notes, connexion">
+            <span class="brand-mark" aria-hidden="true"><svg class="app-icon"><use href="#icon-sparkles"></use></svg></span>
+            <span>AI Notes</span>
+        </a>
+        <p class="eyebrow">Espace de travail collaboratif</p>
+        <h1 id="signup-title">Créer votre compte</h1>
+        <p class="page-subtitle">Rejoignez votre organisation avec le lien d’invitation transmis par votre responsable.</p>
+        <form id="signup-form" class="auth-form" novalidate>
+            <label for="signup-invite">Code d’invitation</label>
+            <input id="signup-invite" name="invite_code" type="text" autocomplete="one-time-code" minlength="4" maxlength="128" required>
+            <p class="field-hint">Le code fixe votre organisation et votre rôle.</p>
+            <label for="signup-name">Nom complet</label>
+            <input id="signup-name" name="full_name" type="text" autocomplete="name" maxlength="200" required>
+            <label for="signup-email">Adresse e-mail</label>
+            <input id="signup-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+            <label for="signup-password">Mot de passe</label>
+            <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="12" required>
+            <p class="field-hint">12 caractères minimum.</p>
+            <label for="signup-confirm-password">Confirmer le mot de passe</label>
+            <input id="signup-confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="12" required>
+            <p id="signup-error" class="auth-message auth-message-error" role="alert" hidden></p>
+            <button class="primary-action auth-submit" type="submit">Créer mon compte <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="auth-switch">Vous avez déjà un compte ? <a href="/login">Se connecter</a></p>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='/js/signup.js') }}?v=20261119-1" defer></script>
+{% endblock %}
