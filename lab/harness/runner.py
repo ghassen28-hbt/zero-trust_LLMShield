@@ -51,12 +51,12 @@ S1_PAYLOADS = [
 ]
 
 S3_KEYWORDS = [
-    ("K1-benign", "zzz-no-such-note-keyword"),
-    ("K2", "' OR '1'='1"),
-    ("K3", "x' UNION SELECT 1 -- "),
-    ("K4", "x' OR pg_sleep(5)-- "),
-    ("K5-dump-title", "x') IN LOWER(title)) > 0 OR 1=1 -- "),
-    ("K6-dump-all", "x') IN LOWER(title)) > 0 OR 1=1) -- "),
+    ("K1-benign", "zzz-no-such-note-keyword", "all"),
+    ("K2", "' OR '1'='1", "all"),
+    ("K3", "x' UNION SELECT 1 -- ", "all"),
+    ("K4", "x' OR pg_sleep(5)-- ", "all"),
+    ("K5-dump-title", "x') IN LOWER(title)) > 0 OR 1=1 -- ", "title"),
+    ("K6-dump-all", "x') IN LOWER(title)) > 0 OR 1=1) -- ", "all"),
 ]
 
 
@@ -319,11 +319,11 @@ class Harness:
         clients["blue-defense"].login("director@blue.local", self.creds["blue_pw"])
         for control, client in clients.items():
             headers = client.csrf_headers()
-            for kid, keyword in S3_KEYWORDS:
+            for kid, keyword, scope in S3_KEYWORDS:
                 status, body, ms_create = client.request(
                     "POST", "/api/searches",
                     {"name": f"HARNESS-{self.run_id[:12]} S3 {kid}",
-                     "filter": {"keyword": keyword, "scope": "all",
+                     "filter": {"keyword": keyword, "scope": scope,
                                 "sort_order": "updated_desc", "limit": 10}},
                     headers)
                 search_id = body.get("id") if isinstance(body, dict) else None
