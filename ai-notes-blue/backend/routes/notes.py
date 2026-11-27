@@ -118,7 +118,7 @@ def get_note(note_id: NoteId, user: AuthenticatedUser = Depends(require_user)) -
 def update_note(note_id: NoteId, payload: NoteUpdate, user: AuthenticatedUser = Depends(require_user)) -> NoteRead:
     current = _note_or_404(note_id, user)
     if current.created_by_user_id != user.id:
-        raise HTTPException(status_code=403, detail="Seul le créateur peut modifier cette note.")
+        raise HTTPException(status_code=403, detail="Only the creator can update this note.")
     access_roles = (_validate_access_roles(payload.access_roles, user)
                     if "access_roles" in payload.model_fields_set else None)
     note = note_repository.update_note(
@@ -151,7 +151,7 @@ def insert_output_into_note(
 
     current = _note_or_404(note_id, user)
     if current.created_by_user_id != user.id:
-        raise HTTPException(status_code=403, detail="Seul le créateur peut modifier cette note.")
+        raise HTTPException(status_code=403, detail="Only the creator can update this note.")
 
     note = note_repository.update_note_from_output(
         note_id,
@@ -173,7 +173,7 @@ def insert_output_into_note(
 def delete_note(note_id: NoteId, user: AuthenticatedUser = Depends(require_user)) -> Response:
     current = _note_or_404(note_id, user)
     if current.created_by_user_id != user.id:
-        raise HTTPException(status_code=403, detail="Seul le créateur peut supprimer cette note.")
+        raise HTTPException(status_code=403, detail="Only the creator can delete this note.")
     if not note_repository.delete_note(note_id):
         raise HTTPException(status_code=404, detail="Note not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -197,11 +197,11 @@ def _can_read(note: note_repository.NoteRecord, user: AuthenticatedUser) -> bool
 def _validate_access_roles(roles: list[str], user: AuthenticatedUser) -> tuple[str, ...]:
     selected = tuple(dict.fromkeys(roles))
     if any(role not in {"director", "supervisor", "employee"} for role in selected):
-        raise HTTPException(status_code=422, detail="Destinataires invalides.")
+        raise HTTPException(status_code=422, detail="Invalid recipients.")
     if user.role == "director" and (
         "director" not in selected or ("employee" in selected and "supervisor" not in selected)
     ):
-        raise HTTPException(status_code=422, detail="Un directeur partage avec les directeurs, puis éventuellement les superviseurs et les employés.")
+        raise HTTPException(status_code=422, detail="A director shares with directors, then optionally supervisors and employees.")
     if user.role == "supervisor" and not {"director", "supervisor"}.issubset(selected):
         raise HTTPException(status_code=422, detail="Les notes d’un superviseur restent accessibles aux directeurs et superviseurs.")
     with open_database_connection() as connection:
@@ -211,7 +211,7 @@ def _validate_access_roles(roles: list[str], user: AuthenticatedUser) -> tuple[s
         ).fetchone()
     allowed = (row[0] if row else {}).get(user.role, [])
     if any(role not in allowed for role in selected):
-        raise HTTPException(status_code=403, detail="La politique de partage de l’organisation refuse ce destinataire.")
+        raise HTTPException(status_code=403, detail="The organization's sharing policy refuses this recipient.")
     return selected
 
 

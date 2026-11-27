@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="AI Notes — espace local de prise de notes assistée par intelligence artificielle.">
+    <meta name="description" content="AI Notes — a local, AI-assisted note-taking workspace.">
     <meta name="theme-color" content="#f4f6fb">
     <title>{{ page_title }} · AI Notes</title>
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
         rel="stylesheet"
     >
-    <link rel="stylesheet" href="{{ url_for('static', path='/css/app.css') }}?v=20261119-6">
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/app.css') }}?v=20261127-2-1">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Aller au contenu</a>
@@ -109,7 +109,7 @@
         src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js"
     ></script>
     {% if not auth_page %}
-    <script src="{{ url_for('static', path='/js/session_profile.js') }}?v=20261124-1" defer></script>
+    <script src="{{ url_for('static', path='/js/session_profile.js') }}?v=20261127-2-1" defer></script>
     {% endif %}
     {% block scripts %}{% endblock %}
 </body>

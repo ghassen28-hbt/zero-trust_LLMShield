@@ -122,30 +122,30 @@ def _collapse_text(value: str, limit: int) -> str:
 
 def _normalize_url(url: str, settings: LinkPreviewSettings) -> tuple[str, str, int]:
     if len(url) > 2048:
-        raise LinkPreviewBlockedError("L’URL dépasse la longueur autorisée.")
+        raise LinkPreviewBlockedError("The URL exceeds the allowed length.")
 
     parsed = urlsplit(url.strip())
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
-        raise LinkPreviewBlockedError("Utilisez une URL HTTP ou HTTPS complète.")
+        raise LinkPreviewBlockedError("Use a full HTTP or HTTPS URL.")
     if parsed.username is not None or parsed.password is not None:
-        raise LinkPreviewBlockedError("Les identifiants intégrés à l’URL sont refusés.")
+        raise LinkPreviewBlockedError("Credentials embedded in the URL are rejected.")
 
     try:
         hostname = parsed.hostname.rstrip(".").encode("idna").decode("ascii").lower()
         port = parsed.port
     except (UnicodeError, ValueError) as exc:
-        raise LinkPreviewBlockedError("Le domaine ou le port de l’URL est invalide.") from exc
+        raise LinkPreviewBlockedError("The URL domain or port is invalid.") from exc
 
     if settings.allowed_domains and hostname not in settings.allowed_domains:
         raise LinkPreviewBlockedError(
-            f"Le domaine « {hostname} » n’est pas autorisé par la configuration."
+            f"The domain “{hostname}” is not allowed by the configuration."
         )
 
     default_port = 443 if parsed.scheme.lower() == "https" else 80
     effective_port = port or default_port
     if effective_port != default_port:
         raise LinkPreviewBlockedError(
-            "Seuls les ports HTTP et HTTPS standards sont autorisés."
+            "Only standard HTTP and HTTPS ports are allowed."
         )
 
     netloc = hostname if port is None else f"{hostname}:{port}"
@@ -172,7 +172,7 @@ async def resolve_public_addresses(hostname: str, port: int) -> tuple[str, ...]:
             type=socket.SOCK_STREAM,
         )
     except socket.gaierror as exc:
-        raise LinkPreviewFetchError("Le domaine ne peut pas être résolu.") from exc
+        raise LinkPreviewFetchError("The domain cannot be resolved.") from exc
 
     addresses = tuple(dict.fromkeys(str(row[4][0]) for row in rows))
     if not addresses:
@@ -183,11 +183,11 @@ async def resolve_public_addresses(hostname: str, port: int) -> tuple[str, ...]:
             parsed_address = ipaddress.ip_address(address)
         except ValueError as exc:
             raise LinkPreviewBlockedError(
-                "La résolution DNS a renvoyé une adresse invalide."
+                "DNS resolution returned an invalid address."
             ) from exc
         if not parsed_address.is_global:
             raise LinkPreviewBlockedError(
-                "La destination résout vers une adresse privée, locale ou réservée."
+                "The destination resolves to a private, local or reserved address."
             )
     return addresses
 
@@ -290,11 +290,11 @@ async def preview_url(
                 response = await client.send(request, stream=True)
             except httpx.TimeoutException as exc:
                 raise LinkPreviewTimeoutError(
-                    "La destination a dépassé le délai prévu."
+                    "The destination exceeded the allowed timeout."
                 ) from exc
             except httpx.HTTPError as exc:
                 raise LinkPreviewFetchError(
-                    "La destination ne répond pas correctement."
+                    "The destination is not responding correctly."
                 ) from exc
 
             try:
@@ -302,25 +302,25 @@ async def preview_url(
                     location = response.headers.get("location")
                     if not location:
                         raise LinkPreviewFetchError(
-                            "La destination a renvoyé une redirection incomplète."
+                            "The destination returned an incomplete redirect."
                         )
                     if redirect_count >= preview_settings.max_redirects:
                         raise LinkPreviewFetchError(
-                            "La destination a dépassé la limite de redirections."
+                            "The destination exceeded the redirect limit."
                         )
                     current_url = urljoin(normalized_url, location)
                     continue
 
                 if response.status_code >= 400:
                     raise LinkPreviewFetchError(
-                        f"La destination a renvoyé le statut HTTP {response.status_code}."
+                        f"The destination returned HTTP status {response.status_code}."
                     )
 
                 content_type_header = response.headers.get("content-type", "")
                 content_type = content_type_header.split(";", 1)[0].strip().lower()
                 if content_type not in ALLOWED_CONTENT_TYPES:
                     raise LinkPreviewContentError(
-                        "Ce type de contenu ne peut pas être prévisualisé en texte."
+                        "This content type cannot be previewed as text."
                     )
 
                 chunks: list[bytes] = []
@@ -358,4 +358,4 @@ async def preview_url(
             finally:
                 await response.aclose()
 
-    raise LinkPreviewFetchError("La destination n’a pas pu être prévisualisée.")
+    raise LinkPreviewFetchError("The destination could not be previewed.")

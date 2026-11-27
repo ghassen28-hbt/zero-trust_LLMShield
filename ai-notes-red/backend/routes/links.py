@@ -34,7 +34,7 @@ async def create_link_preview(payload: LinkPreviewRequest) -> LinkPreviewRead:
     except LinkPreviewConfigurationError as exc:
         raise HTTPException(
             status_code=503,
-            detail="Link Preview est indisponible dans la configuration locale.",
+            detail="Link Preview is unavailable in the local configuration.",
         ) from exc
 
     return LinkPreviewRead.model_validate(preview)

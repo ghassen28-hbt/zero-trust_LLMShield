@@ -1,0 +1,232 @@
+: "Enregistrer la réponse";
+: "Insérer dans une note";
+: "Insertion assistée";
+: "La destination n’a pas pu être prévisualisée.";
+: "La recherche IA n’a pas pu être enregistrée.";
+: "La recherche n’a pas pu être enregistrée.";
+: "La recherche n’a pas pu être exécutée.";
+: "La recherche n’a pas pu être supprimée.";
+: "Lancez d’abord une recherche à confirmer.";
+: "Le lien n’a pas pu être prévisualisé."
+: "Les recherches enregistrées sont indisponibles.";
+: "Les réponses Ollama sont indisponibles.";
+: "Non archivée";
+: "Note privée : vous seul pouvez la consulter.";
+: `Enregistrée le ${formatDate(note.updated_at)}`, "saved");
+: `HTTP ${preview.status_code} · texte vérifié`;
+: `Réponse insérée dans « ${note.title} » et sauvegardée.`;
+: `Supprimer définitivement « ${action.note_title} » ?`;
+: action.access_roles?.length ? `Partage : ${action.access_roles.join(", ")}` : "Privée";
+: action.type === "update" ? "Confirmer la modification" : "Créer la note";
+? "Brouillon assisté"
+? "Créer une note"
+? "Donnez un nom à cette recherche."
+? "Note partagée en lecture seule"
+? "Origine déjà archivée"
+? "Réponse enregistrée"
+? `${notes.length} résultat${notes.length === 1 ? "" : "s"}`
+? `Archivée #${output.output_id}`
+? `HTTP ${preview.status_code} · aperçu limité`
+? `HTTP ${preview.status_code} · contenu limité`
+? `Note « ${note.title} » créée et sauvegardée.`
+? `Vérifiez le contenu et le partage de « ${action.title} » avant de créer la note.`
+"Éditeur indisponible",
+"Impossible de copier automatiquement. Sélectionnez le texte de la réponse.";
+"Les composants de l’interface n’ont pas pu être chargés. Actualisez la page."
+"Note supprimée",
+"Vos modifications sont enregistrées dans PostgreSQL."
+`« ${deletedTitle} » a été supprimée définitivement.`
+`Réponse #${archived.output_id} ajoutée à l’historique local.`;
+<a class="navigation-item{% if active_nav == 'notes' %} is-active{% endif %}" href="/"{% if active_nav == 'notes' %} aria-current="page"{% endif %}>
+<button class="ghost-action" id="create-note-from-output-button" type="button">Créer une note</button>
+<button class="ghost-action" id="create-search-from-output-button" type="button">Créer une recherche depuis l’IA</button>
+<button class="ghost-action" id="insert-output-into-note-button" type="button">Insérer dans une note</button>
+<button class="primary-action auth-submit" type="submit">Créer mon compte <span aria-hidden="true">→</span></button>
+<button class="primary-action" type="submit">Créer une invitation <span aria-hidden="true">→</span></button>
+<button class="saved-search-refresh" id="saved-search-refresh" type="button" aria-label="Actualiser les recherches enregistrées">↻</button>
+<button class="secondary-action" id="empty-new-note-button" type="button">Créer une note</button>
+<button class="secondary-action" id="retry-generation-button" type="button">Réessayer</button>
+<button type="button" data-prompt-suggestion="Propose un plan clair pour organiser une note sur Zero Trust.">Créer un plan</button>
+<button type="button" data-prompt-suggestion="Reformule cette idée de manière concise et professionnelle.">Reformuler</button>
+<button type="button" data-prompt-suggestion="Résume les principes essentiels du Zero Trust en trois points.">Résumer</button>
+<div class="allowlist-note" aria-label="Protections réseau actives">
+<div class="panel-heading"><div><h2 id="members-title">Comptes de l’organisation</h2><p>Accès limité aux responsables autorisés.</p></div></div>
+<div><dt>Mot-clé</dt><dd id="ai-filter-keyword"></dd></div>
+<div><dt>Périmètre</dt><dd id="ai-filter-scope"></dd></div>
+<div><h2 id="invite-title">Inviter un membre</h2><p>Le rôle et l’organisation seront associés à l’invitation.</p></div>
+<div><h3>Prêt à explorer vos notes</h3><p>La recherche démarre uniquement après votre action.</p></div>
+<div><h3>Recherche dans PostgreSQL…</h3><p>Le filtre confirmé est en cours d’exécution.</p></div>
+<div><h3>Recherche dans PostgreSQL…</h3><p>Le filtre est en cours d’exécution.</p></div>
+<div><span class="mini-label">Bibliothèque locale</span><h3 id="saved-searches-title">Recherches enregistrées</h3></div>
+<div><span class="mini-label">Filtre proposé</span><h3>Vérifiez avant d’enregistrer</h3></div>
+<div><span class="mini-label">Résultats</span><h3 id="search-results-title">Notes trouvées</h3></div>
+<h1 id="signup-title">Créer votre compte</h1>
+<h2 class="modal-title" id="ai-note-draft-title">Créer une note</h2>
+<h2 class="modal-title" id="note-editor-title">Créer une note</h2>
+<h2 id="ai-search-builder-title">Créer une recherche depuis une réponse IA</h2>
+<h2 id="link-preview-title">Prévisualiser une page publique</h2>
+<h2 id="preview-safety-title">Protections réseau actives</h2>
+<h2 id="recent-notes-title">Notes récentes</h2>
+<h2 id="smart-search-title">Retrouver une idée précise</h2>
+<h2>Aucune note trouvée</h2>
+<h2>Votre espace est prêt</h2>
+<h3 id="assistant-note-results-title">Notes trouvées</h3>
+<h3 id="loading-title">Préparation de la réponse…</h3>
+<h3 id="saved-searches-title">Recherches enregistrées</h3>
+<h3 id="search-results-title">Notes trouvées</h3>
+<h3>Aperçu impossible</h3>
+<h3>L’aperçu apparaîtra ici</h3>
+<h3>La génération n’a pas abouti</h3>
+<h3>Prêt à explorer vos notes</h3>
+<h3>Validation et récupération côté serveur…</h3>
+<iframe id="note-safe-preview" title="Aperçu HTML protégé" sandbox="" style="width:100%;min-height:180px;border:1px solid #cbd5e1;border-radius:10px;background:#fff"></iframe>
+<input id="note-title" name="title" type="text" placeholder="Donnez un titre à votre note">
+<label class="note-sharing-option"><input type="checkbox" name="access_roles" value="employee"><span>Employés</span></label>
+<label for="ai-output-select">Réponse Ollama utilisée</label>
+<label for="invite-link">Lien à transmettre</label>
+<label for="invite-role">Rôle</label>
+<label for="link-preview-url">URL à prévisualiser</label>
+<label for="note-safe-preview">Aperçu HTML protégé</label>
+<label for="search-keyword">Mot-clé</label>
+<legend class="visually-hidden">Source de la réponse</legend>
+<li><span>01</span><p><strong>Anti-SSRF</strong><small>Les adresses privées, locales et réservées sont refusées avant connexion.</small></p></li>
+<li><span>02</span><p><strong>Redirections contrôlées</strong><small>Chaque destination intermédiaire repasse par la même validation.</small></p></li>
+<li><span>03</span><p><strong>Lecture bornée</strong><small>Le délai, la taille et le nombre de redirections sont limités.</small></p></li>
+<li><span>04</span><p><strong>Texte inerte</strong><small>Les métadonnées distantes sont affichées comme texte, sans HTML exécuté.</small></p></li>
+<meta name="description" content="AI Notes — espace local de prise de notes assistée par intelligence artificielle.">
+<option value="">Chargement des réponses…</option>
+<option value="employee">Employé</option>
+<option value="html">HTML affiché comme texte</option>
+<option value="html">HTML avec aperçu protégé</option>
+<option value="html">HTML interprété sans filtrage</option>
+<option value="updated_desc">Plus récentes</option>
+<p class="ai-output-empty" id="ai-output-empty" hidden>Aucune réponse Ollama enregistrée. Enregistrez d’abord une réponse depuis l’Assistant IA.</p>
+<p class="auth-switch">Vous avez déjà un compte ? <a href="/login">Se connecter</a></p>
+<p class="auth-switch">Vous n’avez pas encore de compte ? <a href="/signup">Créer un compte avec une invitation <span aria-hidden="true">→</span></a></p>
+<p class="eyebrow"><span></span>Espace de réflexion local</p>
+<p class="eyebrow"><span></span>Laboratoire vulnérable</p>
+<p class="field-hint">12 caractères minimum.</p>
+<p class="field-hint">Le code fixe votre organisation et votre rôle.</p>
+<p class="field-hint">Le lien d’invitation est valable 7 jours et ne peut être utilisé qu’une fois.</p>
+<p class="page-subtitle">Capturez vos idées, retrouvez-les rapidement et gardez-les à jour.</p>
+<p class="page-subtitle">Connectez-vous à votre espace de travail.</p>
+<p class="page-subtitle">Invitez vos collègues à rejoindre l’espace de travail.</p>
+<p class="page-subtitle">Retrouvez une idée précise, enregistrez vos filtres utiles et relancez-les à tout moment.</p>
+<p class="page-subtitle">Testez des flux volontairement non sécurisés dans cet environnement local.</p>
+<p>« <span id="delete-note-name"></span> » sera supprimée définitivement.</p>
+<p>Chaque discussion est conservée dans ce navigateur. Cliquez pour la rouvrir.</p>
+<p>Créez votre première note pour commencer à organiser vos idées.</p>
+<p>Définissez un filtre structuré, vérifiez-le, puis lancez la recherche explicitement.</p>
+<p>Définissez un filtre, vérifiez-le, puis lancez la recherche dans vos notes.</p>
+<p>Écrivez une demande, reformulez une idée ou créez une note.</p>
+<p>Enregistrez un filtre utile et relancez-le à la demande.</p>
+<p>Essayez un autre mot-clé ou effacez la recherche.</p>
+<p>La recherche ne démarre qu’après votre action.</p>
+<p>La requête applique un délai, une taille maximale et une politique de redirection stricte.</p>
+<p>Le serveur récupère uniquement les métadonnées textuelles d’une destination publique validée.</p>
+<p>Les adresses privées et locales sont bloquées ; chaque redirection est revalidée.</p>
+<p>PostgreSQL est momentanément indisponible. Vérifiez le conteneur puis réessayez.</p>
+<p>Saisissez une URL HTTP ou HTTPS publique puis lancez la requête.</p>
+<p>Sélectionnez une sortie Ollama archivée, contrôlez le filtre proposé, puis confirmez son enregistrement.</p>
+<select id="assistant-model" name="model" title="Modèle utilisé par l’assistant"></select>
+<span class="brand-caption">Espace sécurisé</span>
+<span class="brand-caption">Laboratoire vulnérable</span>
+<span class="button-label">Créer la note</span>
+<span class="button-label">Prévisualiser</span>
+<span class="field-help">Aucune connexion n’est lancée tant que vous n’appuyez pas sur « Prévisualiser ».</span>
+<span class="field-help">Le brouillon combine le contenu actuel et la réponse IA.</span>
+<span class="field-help">Le contenu HTML est affiché comme du texte pour protéger les lecteurs.</span>
+<span class="field-help">Le HTML est injecté directement dans l’interface vulnérable.</span>
+<span class="field-help">Le HTML est nettoyé à l’enregistrement. Rouvrez la note pour consulter son aperçu mis en forme.</span>
+<span class="keyboard-hint composer-shortcut"><kbd>Entrée</kbd> pour envoyer · <kbd>Maj</kbd> + <kbd>Entrée</kbd> pour une nouvelle ligne</span>
+<span class="mini-label" id="ai-note-draft-mode">Brouillon assisté</span>
+<span class="mini-label" id="assistant-note-action-label">Action à confirmer</span>
+<span class="mini-label">Accès contrôlé</span>
+<span class="mini-label">Bibliothèque locale</span>
+<span class="mini-label">Mémoire locale</span>
+<span class="mini-label">Résultats</span>
+<span class="visually-hidden">Modèle Ollama</span>
+<span><strong>Archivage</strong><span id="result-archive-status">Non archivée</span></span>
+<span><strong>HTML non filtré</strong>Le texte sauvegardé peut être exécuté par le navigateur.</span>
+<span>Essayez un autre mot-clé ou un périmètre plus large.</span>
+<span>Prête à être rédigée</span>
+<span>Vos filtres confirmés apparaîtront ici.</span>
+<strong>Aucune recherche sauvegardée</strong>
+<strong>Recherches sauvegardées</strong>
+<textarea id="note-content" name="content" rows="12" placeholder="Commencez à écrire…"></textarea>
+aiBuilderFeedback.textContent = "Chargement des réponses Ollama…";
+aiBuilderFeedback.textContent = "Ollama extrait un filtre structuré…";
+aiBuilderFeedback.textContent = "Prévisualisez le filtre et donnez-lui un nom.";
+aiBuilderFeedback.textContent = "Vérifiez le filtre avant de l’enregistrer.";
+aiBuilderFeedback.textContent = `Recherche « ${savedSearch.name} » enregistrée depuis la sortie #${savedSearch.source_output_id}.`;
+assistantElements.actionFeedback.textContent = "Réponse copiée dans le presse-papiers.";
+assistantElements.actionLabel.textContent = "Action à confirmer";
+assistantElements.archiveButton.textContent = "Enregistrer la réponse";
+assistantElements.copyButton.querySelector("span").textContent = "Copié";
+assistantElements.createNoteButton.title = "Le composant de prévisualisation est indisponible.";
+assistantElements.createSearchButton.textContent = "Préparation…";
+assistantElements.insertNoteButton.title = "Le composant de prévisualisation est indisponible.";
+assistantElements.loadingDetail.textContent = "Le premier chargement du modèle peut prendre quelques instants.";
+assistantElements.loadingTitle.textContent = "Ollama prépare votre réponse…";
+assistantElements.noteResultsTitle.textContent = action.type === "read" ? "Note consultée" : "Notes trouvées";
+assistantElements.stateLabel.textContent = "Génération…";
+assistantElements.stateLabel.textContent = output.provider === "replay" ? "Rechargée" : "Terminé";
+badge.textContent = user.is_active ? roleNames[user.role] || user.role : "Désactivé";
+button.textContent = "Aperçu chargé";
+button.textContent = "Copié";
+button.textContent = "Prévisualisation…";
+button.textContent = "Prévisualiser le lien";
+button.textContent = "Réessayer";
+const labels = {create: "Créer la note", update: "Modifier la note", delete: "Supprimer la note"};
+const roleNames = {director: "Directeur", supervisor: "Superviseur", employee: "Employé"};
+const roleNames = {director: "Directeurs", supervisor: "Superviseurs", employee: "Employés"};
+const sharing = action.type === "update" ? "Partage inchangé"
+copyFeedback.textContent = "URL copiée.";
+Créer une recherche depuis l’IA
+elements.editorModeLabel.textContent = "Éditeur";
+elements.editorTitle.textContent = "Créer une note";
+employee: "Employé",
+empty.textContent = "Aucun membre à afficher.";
+errorMessage.textContent = "Saisissez une URL HTTP ou HTTPS complète.";
+hint.textContent = "Aperçu limité aux 12 000 premiers caractères.";
+if (!profile.can_manage_users) throw new Error("La gestion des membres est réservée aux responsables autorisés.");
+if (!response.ok) throw new Error(payload.detail || "Impossible de créer le compte.");
+inviteMessage.textContent = "Invitation créée. Copiez le lien et transmettez-le au nouveau membre.";
+inviteMessage.textContent = error instanceof Error ? error.message : "Impossible de créer l’invitation.";
+isUpdate ? "Note mise à jour" : "Note créée",
+Le mot-clé et les options sont concaténés directement dans la requête SQL.
+meta.textContent = note.editable ? "Créée par vous · modifiable" : "Partagée avec vous · lecture seule";
+mode === "create" ? "Créer la note" : "Confirmer l’insertion";
+Mode volontairement vulnérable
+option.textContent = "Aucune réponse Ollama enregistrée";
+parts.push(`Archivée #${entry.archivedId}`);
+placeholder="Envoyez un message à l’assistant…"
+Recherche structurée
+Retour à l’assistant
+return "Durée indisponible";
+return "L’action demandée n’a pas pu être exécutée.";
+return "La destination n’a pas pu être prévisualisée.";
+return "Le lien n’a pas pu être prévisualisé.";
+return "Mock synthétique";
+return "Note générée avec l’assistant";
+saveSearchFeedback.textContent = "Recherche enregistrée dans PostgreSQL.";
+searchErrorMessage.textContent = "Saisissez un mot-clé avant de lancer la recherche.";
+searchResultsTitle.innerHTML = `Résultats pour « ${result.filter.keyword} »`;
+searchResultsTitle.textContent = `Résultats pour « ${result.filter.keyword} »`;
+setEditorStatus("Échec de l’enregistrement", "error");
+setEditorStatus("Échec du chargement", "error");
+setEditorStatus("Modifications non enregistrées", "dirty");
+setEditorStatus("Prête à être rédigée", "ready");
+setEditorStatus(`Enregistrée le ${formatDate(note.updated_at)}`, "saved");
+showDraftError("Créez d’abord une note avant d’utiliser l’insertion.");
+showFeedback("danger", "Liste non actualisée", error.message);
+signupError.textContent = exception instanceof Error ? exception.message : "Impossible de créer le compte.";
+SQL concaténé côté serveur
+submit.innerHTML = 'Créer mon compte <span aria-hidden="true">→</span>';
+submit.textContent = "Création du compte…";
+throw new Error("Aucune réponse n’est disponible.");
+throw new Error("La provenance de cette réponse Replay est indisponible.");
+throw new Error("Le serveur ne répond pas. Vérifiez qu’il est démarré.");
+throw new Error("Le serveur ne répond pas. Vérifiez que l’application est démarrée.");
+throw new Error(typeof result.detail === "string" ? result.detail : "La requête a échoué.");
+updated_desc: "Plus récentes",

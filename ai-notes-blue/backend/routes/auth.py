@@ -36,7 +36,7 @@ class LoginRequest(BaseModel):
     def normalize_email(cls, value: str) -> str:
         normalized = value.strip().lower()
         if "@" not in normalized or normalized.startswith("@") or normalized.endswith("@"):
-            raise ValueError("Adresse e-mail invalide.")
+            raise ValueError("Invalid email address.")
         return normalized
 
 
@@ -53,7 +53,7 @@ class UserCreate(BaseModel):
     def normalize_email(cls, value: str) -> str:
         normalized = value.strip().lower()
         if "@" not in normalized or normalized.startswith("@") or normalized.endswith("@"):
-            raise ValueError("Adresse e-mail invalide.")
+            raise ValueError("Invalid email address.")
         return normalized
 
 
@@ -75,7 +75,7 @@ class SignupRequest(BaseModel):
     def normalize_email(cls, value: str) -> str:
         normalized = value.strip().lower()
         if "@" not in normalized or normalized.startswith("@") or normalized.endswith("@"):
-            raise ValueError("Adresse e-mail invalide.")
+            raise ValueError("Invalid email address.")
         return normalized
 
 
@@ -101,11 +101,11 @@ def login(payload: LoginRequest, request: Request, response: Response) -> dict[s
     client_host = request.client.host if request.client else "unknown"
     key = _attempt_key(str(payload.email), client_host)
     if auth_repository.count_recent_attempts(key) >= 8:
-        raise HTTPException(status_code=429, detail="Trop de tentatives. Réessayez dans 15 minutes.")
+        raise HTTPException(status_code=429, detail="Too many attempts. Retry in 15 minutes.")
     user = auth_repository.get_user_by_email(str(payload.email))
     if user is None or not user.is_active or not verify_password(user.password_hash, payload.password):
         auth_repository.record_login_attempt(key)
-        raise HTTPException(status_code=401, detail="Identifiants incorrects.")
+        raise HTTPException(status_code=401, detail="Incorrect credentials.")
     auth_repository.clear_login_attempts(key)
     token, csrf, expires_at = new_session(user.id)
     _set_session_cookies(response, request, token, csrf, expires_at)
@@ -142,10 +142,10 @@ def current_profile(request: Request) -> dict[str, object]:
 def csrf_token(request: Request) -> dict[str, str]:
     material = get_session_material(request)
     if material is None:
-        raise HTTPException(status_code=401, detail="Authentification requise.")
+        raise HTTPException(status_code=401, detail="Authentication required.")
     token = request.cookies.get(CSRF_COOKIE, "")
     if not token or not hmac.compare_digest(digest(token), material[1]):
-        raise HTTPException(status_code=403, detail="Jeton CSRF invalide.")
+        raise HTTPException(status_code=403, detail="Invalid CSRF token.")
     return {"csrf_token": token}
 
 
@@ -154,7 +154,7 @@ def list_users(request: Request) -> list[dict[str, object]]:
     user = require_user(request)
     can_manage, _ = auth_repository.get_management_permissions(user.id)
     if not can_manage:
-        raise HTTPException(status_code=403, detail="Gestion des utilisateurs non autorisée.")
+        raise HTTPException(status_code=403, detail="User management not permitted.")
     with open_database_connection() as connection:
         rows = connection.execute(
             """SELECT users.id, users.full_name, users.email, users.role,
@@ -174,9 +174,9 @@ def create_user(payload: UserCreate, request: Request) -> dict[str, object]:
     actor = require_user(request)
     can_manage, _ = auth_repository.get_management_permissions(actor.id)
     if not can_manage:
-        raise HTTPException(status_code=403, detail="Gestion des utilisateurs non autorisée.")
+        raise HTTPException(status_code=403, detail="User management not permitted.")
     if payload.role not in ROLES:
-        raise HTTPException(status_code=422, detail="Rôle invalide.")
+        raise HTTPException(status_code=422, detail="Invalid role.")
     if payload.department_id is not None:
         with open_database_connection() as connection:
             valid_department = connection.execute(
@@ -184,7 +184,7 @@ def create_user(payload: UserCreate, request: Request) -> dict[str, object]:
                 (payload.department_id, actor.organization_id),
             ).fetchone()
         if valid_department is None:
-            raise HTTPException(status_code=422, detail="Département invalide.")
+            raise HTTPException(status_code=422, detail="Invalid department.")
     try:
         with open_database_connection() as connection:
             row = connection.execute(
@@ -197,7 +197,7 @@ def create_user(payload: UserCreate, request: Request) -> dict[str, object]:
             ).fetchone()
     except Exception as exc:
         if getattr(exc, "sqlstate", None) == "23505":
-            raise HTTPException(status_code=409, detail="Cette adresse e-mail existe déjà.") from exc
+            raise HTTPException(status_code=409, detail="This email address already exists.") from exc
         raise
     return {"id": row[0], "full_name": row[1], "email": row[2], "role": row[3]}
 
@@ -207,9 +207,9 @@ def create_invite(payload: InviteCreate, request: Request) -> dict[str, object]:
     actor = require_user(request)
     can_manage, _ = auth_repository.get_management_permissions(actor.id)
     if not can_manage:
-        raise HTTPException(status_code=403, detail="Gestion des utilisateurs non autorisée.")
+        raise HTTPException(status_code=403, detail="User management not permitted.")
     if payload.role not in ROLES:
-        raise HTTPException(status_code=422, detail="Rôle invalide.")
+        raise HTTPException(status_code=422, detail="Invalid role.")
     if payload.department_id is not None:
         with open_database_connection() as connection:
             valid = connection.execute(
@@ -217,7 +217,7 @@ def create_invite(payload: InviteCreate, request: Request) -> dict[str, object]:
                 (payload.department_id, actor.organization_id),
             ).fetchone()
         if valid is None:
-            raise HTTPException(status_code=422, detail="Département invalide.")
+            raise HTTPException(status_code=422, detail="Invalid department.")
     invite_code = secrets.token_urlsafe(32)
     expires_at = datetime.now(UTC) + timedelta(days=7)
     with open_database_connection() as connection:
@@ -245,7 +245,7 @@ def signup(payload: SignupRequest, request: Request, response: Response) -> dict
             (digest(payload.invite_code),),
         ).fetchone()
         if invite is None:
-            raise HTTPException(status_code=400, detail="Invitation invalide ou expirée.")
+            raise HTTPException(status_code=400, detail="Invalid or expired invitation.")
         try:
             new_user = connection.execute(
                 """INSERT INTO users (full_name, email, password_hash, role,
@@ -257,7 +257,7 @@ def signup(payload: SignupRequest, request: Request, response: Response) -> dict
             ).fetchone()
         except Exception as exc:
             if getattr(exc, "sqlstate", None) == "23505":
-                raise HTTPException(status_code=409, detail="Cette adresse e-mail possède déjà un compte.") from exc
+                raise HTTPException(status_code=409, detail="This email address already has an account.") from exc
             raise
         connection.execute(
             "UPDATE user_invites SET consumed_at = CURRENT_TIMESTAMP WHERE token_hash = %s",

@@ -18,7 +18,7 @@ def login_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="login.html",
-        context={"page_title": "Connexion", "auth_page": True},
+        context={"page_title": "Sign in", "auth_page": True},
     )
 
 
@@ -27,7 +27,7 @@ def signup_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="signup.html",
-        context={"page_title": "Créer un compte", "auth_page": True},
+        context={"page_title": "Create an account", "auth_page": True},
     )
 
 
@@ -36,7 +36,7 @@ def users_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="users.html",
-        context={"active_nav": "users", "page_title": "Membres"},
+        context={"active_nav": "users", "page_title": "Members"},
     )
 
 
@@ -67,7 +67,7 @@ def home(request: Request) -> HTMLResponse:
             "database_unavailable": False,
             "note_count": note_count,
             "notes": notes,
-            "page_title": "Mes notes",
+            "page_title": "My notes",
             "current_user_role": user.role,
             "current_user_id": user.id,
             "sharing_allowed_roles": allowed_roles,
@@ -84,7 +84,7 @@ def assistant(request: Request) -> HTMLResponse:
         name="assistant.html",
         context={
             "active_nav": "assistant",
-            "page_title": "Assistant IA",
+            "page_title": "AI Assistant",
         },
     )
     response.headers["Cache-Control"] = "no-store"

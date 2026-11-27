@@ -6,11 +6,13 @@ import hmac
 import base64
 import binascii
 import asyncio
+import hashlib
 import json
 import logging
 import os
 import secrets
-from uuid import UUID
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials, APIKeyHeader
@@ -42,6 +44,21 @@ class FetchResponse(BaseModel):
     status_code: int | None = None
     content_type: str | None = None
     body: str | None = None
+
+
+class ObservationRequest(BaseModel):
+    """Payload-free lab-evidence intake (hashes and metadata only)."""
+    model_config = ConfigDict(extra="forbid")
+    scenario: str = Field(min_length=1, max_length=80)
+    variant: str = Field(min_length=1, max_length=120)
+    control_type: str = Field(min_length=1, max_length=40)
+    succeeded: bool
+    input_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    latency_ms: float | None = Field(default=None, ge=0)
+    decision_id: UUID | None = None
+    provenance: str = Field(min_length=1, max_length=120)
+    evidence_ref: str = Field(min_length=1, max_length=200)
+    run_id: str = Field(min_length=1, max_length=80)
 
 
 def create_app(policy: Policy | None = None, audit_path: str | None = None) -> FastAPI:
@@ -122,7 +139,9 @@ def create_app(policy: Policy | None = None, audit_path: str | None = None) -> F
 
     def record(decision: Decision, action: str, request: Request, run_id: str | None):
         correlation, source, run = context(request, run_id)
-        store.record(decision, action=action, correlation_id=correlation, source_app=source, run_id=run)
+        store.record(decision, action=action, correlation_id=correlation,
+                     source_app=source, run_id=run,
+                     input_preview=decision.input_preview)
         logger.info(json.dumps({"decision_id": str(decision.id), "guard": decision.guard,
                                 "status": decision.status.value, "rule": decision.rule,
                                 "input_sha256": decision.input_sha256, "latency_ms": decision.latency_ms,
@@ -158,8 +177,11 @@ def create_app(policy: Policy | None = None, audit_path: str | None = None) -> F
         return FetchResponse(**result.__dict__)
 
     @app.get("/api/v1/decisions", tags=["audit"])
-    def decisions(limit: int = 100, _: None = Depends(authorize_audit)):
-        return store.list(max(1, min(limit, 100)))
+    def decisions(limit: int = 100, status: str | None = None, guard: str | None = None,
+                 _: None = Depends(authorize_audit)):
+        normalized_status = status.upper() if status and status.upper() in {"ALLOW", "SANITIZE", "DENY"} else None
+        safe_guard = guard if guard and guard.replace("_", "").isalnum() and len(guard) <= 40 else None
+        return store.list(max(1, min(limit, 500)), status=normalized_status, guard=safe_guard)
 
     @app.get("/api/v1/decisions/{decision_id}", tags=["audit"])
     def decision_detail(decision_id: UUID, _: None = Depends(authorize_audit)):
@@ -168,10 +190,43 @@ def create_app(policy: Policy | None = None, audit_path: str | None = None) -> F
             raise HTTPException(404, "Decision not found")
         return result
 
+    @app.post("/api/v1/observations", status_code=201, tags=["audit"])
+    def record_observation(payload: ObservationRequest, _: None = Depends(authorize_audit)) -> dict:
+        """Authenticated lab-evidence intake: payload-free, hash-referenced only."""
+        observation_id = uuid4()
+        store.add_observation({
+            "id": str(observation_id),
+            "observed_at": datetime.now(UTC).isoformat(),
+            "run_id": payload.run_id,
+            "scenario": payload.scenario,
+            "variant": payload.variant,
+            "control_type": payload.control_type,
+            "succeeded": payload.succeeded,
+            "input_sha256": payload.input_sha256
+            or hashlib.sha256(payload.variant.encode("utf-8")).hexdigest(),
+            "latency_ms": payload.latency_ms if payload.latency_ms is not None else 0.0,
+            "decision_id": str(payload.decision_id) if payload.decision_id else None,
+            "provenance": payload.provenance,
+            "evidence_ref": payload.evidence_ref,
+        })
+        return {"recorded": True, "id": str(observation_id)}
+
     @app.get("/dashboard", response_class=HTMLResponse, include_in_schema=False)
-    def dashboard(_: None = Depends(authorize_audit)):
+    def dashboard(request: Request, _: None = Depends(authorize_audit)):
         from llmshield.dashboard import render_dashboard
-        return render_dashboard(store)
+        status = request.query_params.get("status")
+        if status and status.upper() not in {"ALLOW", "SANITIZE", "DENY"}:
+            status = None
+        guard = request.query_params.get("guard")
+        if guard and (not guard.replace("_", "").isalnum() or len(guard) > 40):
+            guard = None
+        try:
+            limit = min(500, max(1, int(request.query_params.get("limit", "100"))))
+        except ValueError:
+            limit = 100
+        refresh = request.query_params.get("refresh") == "1"
+        return render_dashboard(store, status=status, guard=guard,
+                                limit=limit, refresh=refresh)
 
     return app
 

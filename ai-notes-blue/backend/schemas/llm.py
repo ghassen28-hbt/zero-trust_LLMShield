@@ -15,6 +15,7 @@ class LLMGenerationOptions(BaseModel):
     temperature: float | None = Field(default=None, ge=0, le=2, allow_inf_nan=False)
     num_predict: int | None = Field(default=None, ge=1, le=4096, strict=True)
     output_id: int | None = Field(default=None, gt=0, strict=True)
+    model: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class LLMGenerateRequest(BaseModel):
@@ -27,7 +28,7 @@ class LLMGenerateRequest(BaseModel):
     @model_validator(mode="after")
     def validate_provider_options(self) -> "LLMGenerateRequest":
         supplied = self.options.model_dump(exclude_none=True)
-        allowed = {"mock": {"scenario_id"}, "ollama": {"temperature", "num_predict"}, "replay": {"output_id"}}
+        allowed = {"mock": {"scenario_id"}, "ollama": {"temperature", "num_predict", "model"}, "replay": {"output_id"}}
         if not supplied.keys() <= allowed[self.source]:
             raise ValueError("Options do not match the selected provider")
         if self.source == "replay" and self.options.output_id is None:

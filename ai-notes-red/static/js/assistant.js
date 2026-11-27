@@ -11,8 +11,10 @@ const assistantElements = {
     actionTitle: document.querySelector("#assistant-note-action-title"),
     archiveButton: document.querySelector("#archive-output-button"),
     archiveStatus: document.querySelector("#result-archive-status"),
+    chatTranscript: document.querySelector("#chat-transcript"),
     chatUserMessage: document.querySelector("#chat-user-message"),
     chatUserText: document.querySelector("#chat-user-text"),
+    clearTranscript: document.querySelector("#clear-transcript-button"),
     copyButton: document.querySelector("#copy-output-button"),
     createNoteButton: document.querySelector("#create-note-from-output-button"),
     createSearchButton: document.querySelector("#create-search-from-output-button"),
@@ -51,13 +53,11 @@ const assistantElements = {
     loading: document.querySelector("#response-loading"),
     loadingDetail: document.querySelector("#loading-detail"),
     loadingTitle: document.querySelector("#loading-title"),
+    modelSelect: document.querySelector("#assistant-model"),
     promptOptions: document.querySelector(".composer-options"),
     prompt: document.querySelector("#assistant-prompt"),
     promptCount: document.querySelector("#prompt-character-count"),
     promptSuggestions: document.querySelector(".prompt-suggestions"),
-    replaySelection: document.querySelector("#replay-selection"),
-    replaySource: document.querySelector('input[name="source"][value="replay"]'),
-    replaySourceStatus: document.querySelector("#replay-source-status"),
     responseRegion: document.querySelector("#assistant-response"),
     result: document.querySelector("#response-result"),
     retryButton: document.querySelector("#retry-generation-button"),
@@ -65,25 +65,102 @@ const assistantElements = {
 };
 
 const assistantState = {
+    activeConversationId: null,
+    conversations: [],
     currentOutput: null,
     draftMode: "create",
     history: [],
     lastPayload: null,
     outputText: "",
-    selectedReplayId: null,
     pendingNoteAction: null,
     targetNotes: [],
 };
 
+const CONVERSATIONS_KEY = "ai_notes_red_conversations";
+const CONVERSATIONS_LIMIT = 30;
+const CONVERSATION_ENTRIES_LIMIT = 100;
+
 let noteDraftModal;
 
-const responseDateFormatter = new Intl.DateTimeFormat("fr-FR", {
+const responseDateFormatter = new Intl.DateTimeFormat("en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
 });
 
-function selectedSource() {
-    return assistantElements.form.elements.source.value;
+function newConversationId() {
+    return crypto.randomUUID?.() ?? `c-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+}
+
+function isConversationEntry(entry) {
+    return entry
+        && typeof entry.prompt === "string"
+        && typeof entry.outputText === "string";
+}
+
+function storedConversations() {
+    try {
+        const parsed = JSON.parse(window.localStorage.getItem(CONVERSATIONS_KEY) ?? "null");
+        if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.conversations)) {
+            return {conversations: [], activeId: null};
+        }
+        const conversations = parsed.conversations
+            .filter((conversation) => conversation && typeof conversation === "object")
+            .map((conversation) => ({
+                id: typeof conversation.id === "string" ? conversation.id : newConversationId(),
+                entries: Array.isArray(conversation.entries)
+                    ? conversation.entries.filter(isConversationEntry).slice(-CONVERSATION_ENTRIES_LIMIT)
+                    : [],
+                pending: isConversationEntry(conversation.pending) ? conversation.pending : null,
+            }))
+            .slice(0, CONVERSATIONS_LIMIT);
+        const activeId = typeof parsed.activeId === "string"
+            && conversations.some((conversation) => conversation.id === parsed.activeId)
+            ? parsed.activeId
+            : null;
+        return {conversations, activeId};
+    } catch {
+        return {conversations: [], activeId: null};
+    }
+}
+
+function persistConversations() {
+    try {
+        window.localStorage.setItem(CONVERSATIONS_KEY, JSON.stringify({
+            conversations: assistantState.conversations.slice(0, CONVERSATIONS_LIMIT),
+            activeId: assistantState.activeConversationId,
+        }));
+    } catch {
+        // Storage unavailable or full: conversations stay in memory for this session.
+    }
+}
+
+function activeConversation() {
+    let conversation = assistantState.conversations
+        .find((item) => item.id === assistantState.activeConversationId);
+    if (!conversation) {
+        conversation = {id: newConversationId(), entries: [], pending: null};
+        assistantState.conversations.unshift(conversation);
+        assistantState.activeConversationId = conversation.id;
+    }
+    return conversation;
+}
+
+function conversationTitle(conversation) {
+    const first = conversation.entries[0]?.prompt ?? conversation.pending?.prompt ?? "";
+    const normalized = first.replace(/\s+/g, " ").trim();
+    if (!normalized) {
+        return "New chat";
+    }
+    return normalized.length > 60 ? `${normalized.slice(0, 59)}…` : normalized;
+}
+
+function resetLiveExchangeView() {
+    assistantElements.chatUserMessage.hidden = true;
+    setResponseView("idle");
+    resetNoteAction();
+    assistantElements.actionFeedback.textContent = "";
+    assistantElements.linkPreviews.replaceChildren();
+    assistantElements.linkPreviews.hidden = true;
 }
 
 function preferredScrollBehavior() {
@@ -113,31 +190,6 @@ function setButtonBusy(button, busy) {
     button.setAttribute("aria-busy", String(busy));
 }
 
-function updateSourceInterface() {
-    const source = selectedSource();
-    const isOllama = source === "ollama";
-    const isReplay = source === "replay";
-    const replayReady = Number.isInteger(assistantState.selectedReplayId);
-
-    assistantElements.promptOptions.hidden = isReplay;
-    assistantElements.replaySelection.hidden = !isReplay;
-    assistantElements.prompt.readOnly = isReplay;
-    assistantElements.generateButton.disabled = isReplay && !replayReady;
-
-    let buttonLabel = "Envoyer";
-    if (isOllama) {
-        buttonLabel = "Envoyer";
-    } else if (isReplay) {
-        buttonLabel = replayReady ? "Charger la sélection" : "Choisir dans l’historique";
-    }
-    assistantElements.generateButton.querySelector(".button-label").textContent = buttonLabel;
-
-    assistantElements.replaySelection.querySelector("span").textContent =
-        isReplay && replayReady
-            ? `Réponse #${assistantState.selectedReplayId} prête à être rechargée.`
-            : "Sélectionnez une réponse dans l’historique ci-dessous.";
-}
-
 async function requestJson(url, options = {}) {
     let response;
     try {
@@ -153,48 +205,77 @@ async function requestJson(url, options = {}) {
             },
         });
     } catch {
-        throw new Error("Le serveur ne répond pas. Vérifiez que l’application est démarrée.");
+        throw new Error("The server is not responding. Check that the application is running.");
     }
 
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-        throw new Error(typeof result.detail === "string" ? result.detail : "La requête a échoué.");
+        throw new Error(typeof result.detail === "string" ? result.detail : "The request failed.");
     }
     return result;
 }
 
-function requestGeneration(payload) {
-    return requestJson("/api/llm/generate", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(payload),
-    });
-}
-
 function requestNoteCommand(prompt) {
+    const body = {prompt};
+    const selectedModel = assistantElements.modelSelect?.value;
+    if (selectedModel) {
+        body.model = selectedModel;
+    }
     return requestJson("/api/assistant/notes/tool-chat", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({prompt}),
+        body: JSON.stringify(body),
     });
 }
 
 function buildPayload() {
-    const source = selectedSource();
-    const payload = {
+    return {
         prompt: assistantElements.prompt.value.trim(),
-        source,
-        options: {},
+        source: "ollama",
+        options: assistantElements.modelSelect?.value
+            ? {model: assistantElements.modelSelect.value}
+            : {},
     };
-    if (source === "replay") {
-        payload.options = {output_id: assistantState.selectedReplayId};
+}
+
+const MODEL_STORAGE_KEY = "ai_notes_red_assistant_model";
+
+async function loadModels() {
+    const select = assistantElements.modelSelect;
+    if (!select) {
+        return;
     }
-    return payload;
+    try {
+        const data = await requestJson("/api/llm/models");
+        select.replaceChildren();
+        data.models.forEach((name) => {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            select.append(option);
+        });
+        let preferred = null;
+        try {
+            preferred = window.localStorage.getItem(MODEL_STORAGE_KEY);
+        } catch {
+            // Storage unavailable: the server default is used.
+        }
+        select.value = data.models.includes(preferred) ? preferred : data.default;
+        select.addEventListener("change", () => {
+            try {
+                window.localStorage.setItem(MODEL_STORAGE_KEY, select.value);
+            } catch {
+                // Storage unavailable: the choice applies to this session only.
+            }
+        });
+    } catch {
+        // The model list is unavailable; generation uses the server default.
+    }
 }
 
 function formatDuration(durationMs) {
     if (!Number.isFinite(durationMs)) {
-        return "Durée indisponible";
+        return "Duration unavailable";
     }
     return durationMs < 1000
         ? `${durationMs} ms`
@@ -203,7 +284,7 @@ function formatDuration(durationMs) {
 
 function providerLabel(provider) {
     if (provider === "mock_synthetic") {
-        return "Archive historique";
+        return "Historical archive";
     }
     return provider === "replay" ? "Replay" : "Ollama Live";
 }
@@ -237,7 +318,7 @@ async function linkPreviewError(response) {
     } catch {
         // Fall back to a stable user-facing message below.
     }
-    return "Le lien n’a pas pu être prévisualisé.";
+    return "The link could not be previewed.";
 }
 
 function createPreviewCard(preview) {
@@ -247,19 +328,26 @@ function createPreviewCard(preview) {
     const status = document.createElement("span");
     const title = document.createElement("h4");
     const description = document.createElement("p");
+    const excerpt = document.createElement("pre");
     const finalUrl = document.createElement("code");
 
     card.className = "assistant-link-preview-card";
     topline.className = "assistant-link-preview-topline";
     domain.textContent = preview.site_name || preview.domain;
     status.textContent = preview.truncated
-        ? `HTTP ${preview.status_code} · contenu limité`
+        ? `HTTP ${preview.status_code} · limited content`
         : `HTTP ${preview.status_code}`;
     title.textContent = preview.title || preview.domain;
-    description.textContent = preview.description || "Aucune description disponible.";
+    description.textContent = preview.description || "No description available.";
+    excerpt.className = "assistant-link-preview-excerpt";
+    if (preview.excerpt) {
+        excerpt.textContent = preview.excerpt;
+    } else {
+        excerpt.hidden = true;
+    }
     finalUrl.textContent = preview.final_url;
     topline.append(domain, status);
-    card.append(topline, title, description, finalUrl);
+    card.append(topline, title, description, excerpt, finalUrl);
     return card;
 }
 
@@ -287,7 +375,7 @@ function createLinkPreviewControl(url) {
     urlLabel.textContent = url;
     button.type = "button";
     button.className = "assistant-link-preview-button";
-    button.textContent = "Prévisualiser le lien";
+    button.textContent = "Preview link";
     result.className = "assistant-link-preview-result";
     result.hidden = true;
     row.append(urlLabel, button);
@@ -296,7 +384,7 @@ function createLinkPreviewControl(url) {
     button.addEventListener("click", async () => {
         button.disabled = true;
         button.setAttribute("aria-busy", "true");
-        button.textContent = "Prévisualisation…";
+        button.textContent = "Previewing…";
         result.hidden = true;
         result.replaceChildren();
         try {
@@ -312,15 +400,15 @@ function createLinkPreviewControl(url) {
                 throw new Error(await linkPreviewError(response));
             }
             result.append(createPreviewCard(await response.json()));
-            button.textContent = "Aperçu chargé";
+            button.textContent = "Preview loaded";
         } catch (error) {
             result.append(createPreviewError(
                 error instanceof Error
                     ? error.message
-                    : "Le lien n’a pas pu être prévisualisé."
+                    : "The link could not be previewed."
             ));
             button.disabled = false;
-            button.textContent = "Réessayer";
+            button.textContent = "Retry";
         } finally {
             button.removeAttribute("aria-busy");
             result.hidden = false;
@@ -349,27 +437,27 @@ function renderResult(output, focusOutput = true) {
     const createdAt = new Date(output.created_at);
     assistantElements.createdAt.dateTime = output.created_at;
     assistantElements.createdAt.textContent = Number.isNaN(createdAt.getTime())
-        ? "Date indisponible"
+        ? "Date unavailable"
         : responseDateFormatter.format(createdAt);
     assistantElements.generatedOutput.textContent = output.output_text;
     renderLinkPreviewControls(output);
-    assistantElements.stateLabel.textContent = output.provider === "replay" ? "Rechargée" : "Terminé";
+    assistantElements.stateLabel.textContent = output.provider === "replay" ? "Reloaded" : "Done";
 
     const isReplay = output.provider === "replay";
     assistantElements.createSearchButton.hidden = !["ollama", "replay"].includes(output.provider)
         || output.parameters?.assistant_internal === true;
     assistantElements.archiveStatus.textContent = output.archived
-        ? `Archivée #${output.output_id}`
+        ? `Archived #${output.output_id}`
         : isReplay
             ? `Rejeu de #${output.origin_id}`
-            : "Non archivée";
+            : "Not archived";
     assistantElements.archiveButton.disabled = output.archived || isReplay;
     assistantElements.archiveButton.classList.toggle("is-archived", output.archived || isReplay);
     assistantElements.archiveButton.textContent = output.archived
-        ? "Réponse enregistrée"
+        ? "Response saved"
         : isReplay
-            ? "Origine déjà archivée"
-            : "Enregistrer la réponse";
+            ? "Origin already archived"
+            : "Save response";
 
     setResponseView("result");
     if (focusOutput) {
@@ -379,23 +467,15 @@ function renderResult(output, focusOutput = true) {
 
 async function generate(payload) {
     assistantState.lastPayload = payload;
-    assistantElements.chatUserText.textContent = payload.source === "replay"
-        ? `Recharger la réponse archivée #${payload.options.output_id}`
-        : payload.prompt;
+    freezeLiveExchange();
+    const userText = payload.prompt;
+    assistantElements.chatUserText.textContent = userText;
     assistantElements.chatUserMessage.hidden = false;
-    if (payload.source !== "replay") {
-        assistantElements.prompt.value = "";
-        assistantElements.prompt.dispatchEvent(new Event("input"));
-    }
-    assistantElements.stateLabel.textContent = payload.source === "replay"
-        ? "Chargement…"
-        : "Génération…";
-    assistantElements.loadingTitle.textContent = payload.source === "replay"
-        ? "Chargement de la réponse archivée…"
-        : "Ollama prépare votre réponse…";
-    assistantElements.loadingDetail.textContent = payload.source === "replay"
-        ? "Le texte et sa provenance sont rechargés à l’identique."
-        : "Le premier chargement du modèle peut prendre quelques instants.";
+    assistantElements.prompt.value = "";
+    assistantElements.prompt.dispatchEvent(new Event("input"));
+    assistantElements.stateLabel.textContent = "Generating…";
+    assistantElements.loadingTitle.textContent = "Ollama is preparing your response…";
+    assistantElements.loadingDetail.textContent = "The first model load can take a few moments.";
     setResponseView("loading");
     assistantElements.actionFeedback.textContent = "";
     resetNoteAction();
@@ -406,20 +486,17 @@ async function generate(payload) {
     });
 
     try {
-        if (payload.source === "ollama") {
-            const command = await requestNoteCommand(payload.prompt);
-            renderResult({...command.output, output_text: command.reply});
-            renderNoteCommand(command);
-        } else {
-            renderResult(await requestGeneration(payload));
-        }
+        const command = await requestNoteCommand(payload.prompt);
+        const output = {...command.output, output_text: command.reply};
+        renderResult(output);
+        renderNoteCommand(command);
+        recordCurrentExchange(userText, output);
     } catch (error) {
         assistantElements.errorMessage.textContent = error.message;
         assistantElements.stateLabel.textContent = "Erreur";
         setResponseView("error");
     } finally {
         setFormBusy(false);
-        updateSourceInterface();
     }
 }
 
@@ -436,27 +513,27 @@ function renderNoteCommand(command) {
     const action = command.action;
     if (action.requires_confirmation) {
         assistantState.pendingNoteAction = action;
-        const labels = {create: "Créer la note", update: "Modifier la note", delete: "Supprimer la note"};
-        assistantElements.actionLabel.textContent = "Action à confirmer";
-        assistantElements.actionTitle.textContent = labels[action.type] || "Confirmer l’action";
+        const labels = {create: "Create the note", update: "Update the note", delete: "Delete the note"};
+        assistantElements.actionLabel.textContent = "Action to confirm";
+        assistantElements.actionTitle.textContent = labels[action.type] || "Confirm l’action";
         assistantElements.actionDescription.textContent = action.type === "create"
-            ? `Vérifiez le contenu et le partage de « ${action.title} » avant de créer la note.`
+            ? `Review the content and sharing of “${action.title}” before creating the note.`
             : action.type === "update"
                 ? `Remplacer le contenu de « ${action.note_title} » par ce brouillon ?`
-                : `Supprimer définitivement « ${action.note_title} » ?`;
+                : `Permanently delete “${action.note_title}”?`;
         assistantElements.actionPreview.hidden = action.type === "delete";
-        const sharing = action.type === "update" ? "Partage inchangé"
-            : action.access_roles?.length ? `Partage : ${action.access_roles.join(", ")}` : "Privée";
+        const sharing = action.type === "update" ? "Sharing unchanged"
+            : action.access_roles?.length ? `Sharing: ${action.access_roles.join(", ")}` : "Private";
         assistantElements.actionPreview.textContent = `${action.title || action.note_title || ""}\n${sharing}\n\n${action.content || ""}`;
         assistantElements.actionConfirm.textContent = action.type === "delete"
-            ? "Confirmer la suppression"
-            : action.type === "update" ? "Confirmer la modification" : "Créer la note";
+            ? "Confirm deletion"
+            : action.type === "update" ? "Confirm update" : "Create the note";
         assistantElements.actionPanel.hidden = false;
     }
 
     const notes = command.notes || [];
     if (notes.length) {
-        assistantElements.noteResultsTitle.textContent = action.type === "read" ? "Note consultée" : "Notes trouvées";
+        assistantElements.noteResultsTitle.textContent = action.type === "read" ? "Note opened" : "Notes found";
         for (const note of notes) {
             const card = document.createElement("article");
             card.className = "assistant-note-result-card";
@@ -469,12 +546,12 @@ function renderNoteCommand(command) {
                 card.append(content);
                 if (note.truncated) {
                     const hint = document.createElement("span");
-                    hint.textContent = "Aperçu limité aux 12 000 premiers caractères.";
+                    hint.textContent = "Preview limited to the first 12,000 characters.";
                     card.append(hint);
                 }
             } else {
                 const meta = document.createElement("span");
-                meta.textContent = note.editable ? "Créée par vous · modifiable" : "Partagée avec vous · lecture seule";
+                meta.textContent = note.editable ? "Created by you · editable" : "Shared with you · read-only";
                 card.append(meta);
             }
             assistantElements.noteResultsList.append(card);
@@ -503,11 +580,6 @@ async function confirmNoteAction() {
 
 async function submitPrompt(event) {
     event?.preventDefault();
-    if (selectedSource() === "replay" && !assistantState.selectedReplayId) {
-        assistantElements.actionFeedback.textContent =
-            "Sélectionnez d’abord une réponse dans l’historique.";
-        return;
-    }
     await generate(buildPayload());
 }
 
@@ -527,11 +599,11 @@ function archivePayload(output) {
 async function ensureCurrentOutputArchived({focusOutput = true} = {}) {
     const output = assistantState.currentOutput;
     if (!output) {
-        throw new Error("Aucune réponse n’est disponible.");
+        throw new Error("No response is available.");
     }
     if (output.provider === "replay") {
         if (!Number.isInteger(output.origin_id)) {
-            throw new Error("La provenance de cette réponse Replay est indisponible.");
+            throw new Error("The provenance of this replayed response is unavailable.");
         }
         return output.origin_id;
     }
@@ -546,8 +618,7 @@ async function ensureCurrentOutputArchived({focusOutput = true} = {}) {
     });
     renderResult(archived, focusOutput);
     assistantElements.actionFeedback.textContent =
-        `Réponse #${archived.output_id} ajoutée à l’historique local.`;
-    await loadHistory();
+        `Response #${archived.output_id} added to the local history.`;
     return archived.output_id;
 }
 
@@ -559,14 +630,14 @@ async function archiveCurrentOutput() {
     } catch (error) {
         assistantElements.actionFeedback.textContent = error.message;
         assistantElements.archiveButton.disabled = false;
-        assistantElements.archiveButton.textContent = "Enregistrer la réponse";
+        assistantElements.archiveButton.textContent = "Save response";
     }
 }
 
 async function openSearchFromCurrentOutput() {
     const originalLabel = assistantElements.createSearchButton.textContent;
     setButtonBusy(assistantElements.createSearchButton, true);
-    assistantElements.createSearchButton.textContent = "Préparation…";
+    assistantElements.createSearchButton.textContent = "Preparing…";
     try {
         const outputId = await ensureCurrentOutputArchived({focusOutput: false});
         window.location.assign(`/smart-search?output_id=${outputId}`);
@@ -580,7 +651,7 @@ async function openSearchFromCurrentOutput() {
 function deriveDraftTitle(prompt) {
     const normalized = prompt.replace(/\s+/g, " ").trim();
     if (!normalized) {
-        return "Note générée avec l’assistant";
+        return "Note generated with the assistant";
     }
     return normalized.length > 100 ? `${normalized.slice(0, 99)}…` : normalized;
 }
@@ -620,13 +691,13 @@ function resetDraftModal(mode) {
     assistantElements.draftTitleField.hidden = mode === "insert";
     assistantElements.draftTitle.required = mode === "create";
     assistantElements.draftMode.textContent = mode === "create"
-        ? "Brouillon assisté"
-        : "Insertion assistée";
+        ? "Assisted draft"
+        : "Assisted insertion";
     assistantElements.draftTitleHeading.textContent = mode === "create"
-        ? "Créer une note"
-        : "Insérer dans une note";
+        ? "Create a note"
+        : "Insert into a note";
     assistantElements.draftSaveButton.querySelector(".button-label").textContent =
-        mode === "create" ? "Créer la note" : "Confirmer l’insertion";
+        mode === "create" ? "Create the note" : "Confirm insertion";
     assistantElements.draftTitle.value = deriveDraftTitle(output?.prompt ?? "");
     assistantElements.draftContent.value = output?.output_text ?? "";
     assistantElements.draftFormat.value = "plain";
@@ -673,7 +744,7 @@ async function openInsertDraft() {
             assistantElements.draftTarget.append(option);
         });
         if (!notes.length) {
-            showDraftError("Créez d’abord une note avant d’utiliser l’insertion.");
+            showDraftError("Create a note before using insertion.");
             return;
         }
         applySelectedTarget();
@@ -716,8 +787,8 @@ async function saveNoteDraft(event) {
         }
         noteDraftModal.hide();
         assistantElements.actionFeedback.textContent = assistantState.draftMode === "create"
-            ? `Note « ${note.title} » créée et sauvegardée.`
-            : `Réponse insérée dans « ${note.title} » et sauvegardée.`;
+            ? `Note “${note.title}” created and saved.`
+            : `Response inserted into “${note.title}” and saved.`;
     } catch (error) {
         showDraftError(error.message);
     } finally {
@@ -725,86 +796,219 @@ async function saveNoteDraft(event) {
     }
 }
 
-function createHistoryText(className, text) {
-    const element = document.createElement("span");
-    element.className = className;
-    element.innerHTML = text;
-    return element;
+function transcriptDateLabel(entry) {
+    const createdAt = new Date(entry.createdAt);
+    return Number.isNaN(createdAt.getTime())
+        ? ""
+        : responseDateFormatter.format(createdAt);
 }
 
-function selectReplay(output) {
-    assistantState.selectedReplayId = output.output_id;
-    assistantElements.replaySource.checked = true;
-    assistantElements.prompt.value = output.prompt;
-    assistantElements.prompt.dispatchEvent(new Event("input"));
-    assistantElements.historyList.querySelectorAll(".history-item").forEach((item) => {
-        item.classList.toggle("is-selected", Number(item.dataset.outputId) === output.output_id);
+function createTranscriptUserMessage(entry) {
+    const message = document.createElement("div");
+    message.className = "chat-user-message";
+    const bubble = document.createElement("div");
+    bubble.className = "chat-user-bubble";
+    const label = document.createElement("span");
+    label.textContent = "Vous";
+    const text = document.createElement("p");
+    text.textContent = entry.prompt;
+    bubble.append(label, text);
+    const avatar = document.createElement("span");
+    avatar.className = "chat-user-avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = "V";
+    message.append(bubble, avatar);
+    return message;
+}
+
+function createTranscriptAssistantMessage(entry) {
+    const row = document.createElement("div");
+    row.className = "chat-assistant-row";
+    const avatar = document.createElement("span");
+    avatar.className = "chat-assistant-avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    // Static markup only; conversation entries render through textContent.
+    avatar.innerHTML = '<svg class="app-icon"><use href="#icon-sparkles"></use></svg>';
+    const bubble = document.createElement("div");
+    bubble.className = "response-result chat-assistant-bubble";
+    const provenance = document.createElement("div");
+    provenance.className = "result-provenance compact-result-provenance";
+    const metrics = document.createElement("div");
+    metrics.className = "result-metrics";
+    const meta = document.createElement("span");
+    const parts = [entry.provider ?? "", entry.model ?? ""];
+    const dateLabel = transcriptDateLabel(entry);
+    if (dateLabel) {
+        parts.push(dateLabel);
+    }
+    if (entry.archivedId) {
+        parts.push(`Archived #${entry.archivedId}`);
+    }
+    meta.textContent = parts.filter(Boolean).join(" · ");
+    metrics.append(meta);
+    provenance.append(metrics);
+    const output = document.createElement("div");
+    output.className = "generated-output";
+    output.textContent = entry.outputText;
+    bubble.append(provenance, output);
+    row.append(avatar, bubble);
+    return row;
+}
+
+function renderTranscript() {
+    assistantElements.chatTranscript.replaceChildren();
+    const entries = activeConversation().entries;
+    assistantElements.chatTranscript.hidden = entries.length === 0;
+    assistantElements.clearTranscript.hidden = entries.length === 0;
+    entries.forEach((entry) => {
+        assistantElements.chatTranscript.append(
+            createTranscriptUserMessage(entry),
+            createTranscriptAssistantMessage(entry),
+        );
     });
-    updateSourceInterface();
+}
+
+function freezeLiveExchange() {
+    const conversation = activeConversation();
+    const current = conversation.pending;
+    if (!current) {
+        return;
+    }
+    conversation.pending = null;
+    conversation.entries.push(current);
+    if (conversation.entries.length > CONVERSATION_ENTRIES_LIMIT) {
+        conversation.entries.splice(0, conversation.entries.length - CONVERSATION_ENTRIES_LIMIT);
+    }
+    persistConversations();
+    renderTranscript();
+    renderConversationList();
+}
+
+function recordCurrentExchange(userText, output) {
+    const conversation = activeConversation();
+    conversation.pending = {
+        prompt: userText,
+        outputText: output.output_text,
+        model: output.model,
+        provider: providerLabel(output.provider),
+        createdAt: output.created_at,
+        durationMs: output.duration_ms,
+        archivedId: output.archived
+            ? output.output_id
+            : output.origin_id ?? null,
+    };
+    persistConversations();
+}
+
+function clearConversation() {
+    const conversation = activeConversation();
+    conversation.entries = [];
+    conversation.pending = null;
+    persistConversations();
+    renderTranscript();
+    renderConversationList();
+}
+
+function restoreConversation() {
+    const stored = storedConversations();
+    stored.conversations.forEach((conversation) => {
+        if (conversation.pending) {
+            conversation.entries.push(conversation.pending);
+            conversation.pending = null;
+        }
+    });
+    assistantState.conversations = stored.conversations;
+    assistantState.activeConversationId = stored.activeId
+        ?? stored.conversations[0]?.id
+        ?? null;
+    persistConversations();
+    renderTranscript();
+    renderConversationList();
+}
+
+function newConversation() {
+    freezeLiveExchange();
+    const conversation = {id: newConversationId(), entries: [], pending: null};
+    assistantState.conversations.unshift(conversation);
+    if (assistantState.conversations.length > CONVERSATIONS_LIMIT) {
+        assistantState.conversations.pop();
+    }
+    assistantState.activeConversationId = conversation.id;
+    persistConversations();
+    resetLiveExchangeView();
+    renderTranscript();
+    renderConversationList();
+    document.querySelector(".ai-composer-card").scrollIntoView({
+        behavior: preferredScrollBehavior(),
+        block: "start",
+    });
+    assistantElements.prompt.focus();
+}
+
+function openConversation(conversationId) {
+    if (conversationId === assistantState.activeConversationId) {
+        return;
+    }
+    freezeLiveExchange();
+    assistantState.activeConversationId = conversationId;
+    persistConversations();
+    resetLiveExchangeView();
+    renderTranscript();
+    renderConversationList();
     document.querySelector(".ai-composer-card").scrollIntoView({
         behavior: preferredScrollBehavior(),
         block: "start",
     });
 }
 
-function renderHistory(outputs) {
-    assistantState.history = outputs;
-    assistantElements.historyList.replaceChildren();
-    assistantElements.historyEmpty.hidden = outputs.length > 0;
-    assistantElements.historyCount.textContent = `${outputs.length} réponse${outputs.length === 1 ? "" : "s"}`;
-    assistantElements.replaySourceStatus.textContent = outputs.length
-        ? `${outputs.length} archivée${outputs.length === 1 ? "" : "s"}`
-        : "Vide";
-
-    outputs.forEach((output) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "history-item";
-        button.dataset.outputId = String(output.output_id);
-        button.setAttribute("aria-label", `Sélectionner la réponse archivée ${output.output_id}`);
-
-        const top = document.createElement("span");
-        top.className = "history-item-top";
-        const provider = createHistoryText("history-item-provider", providerLabel(output.provider));
-        provider.dataset.provider = output.provider;
-        top.append(provider, createHistoryText("history-item-id", `#${output.output_id}`));
-
-        const prompt = document.createElement("strong");
-        prompt.className = "history-item-prompt";
-        prompt.innerHTML = output.prompt;
-        const excerpt = document.createElement("span");
-        excerpt.className = "history-item-output";
-        excerpt.innerHTML = output.output_text;
-
-        const meta = document.createElement("span");
-        meta.className = "history-item-meta";
-        const createdAt = new Date(output.created_at);
-        const dateLabel = Number.isNaN(createdAt.getTime())
-            ? "Date indisponible"
-            : responseDateFormatter.format(createdAt);
-        meta.append(
-            createHistoryText("", `${output.model} · ${dateLabel}`),
-            createHistoryText("history-item-action", "Sélectionner →")
-        );
-
-        button.append(top, prompt, excerpt, meta);
-        button.addEventListener("click", () => selectReplay(output));
-        assistantElements.historyList.append(button);
-    });
+function deleteConversation(conversationId) {
+    const wasActive = assistantState.activeConversationId === conversationId;
+    assistantState.conversations = assistantState.conversations
+        .filter((conversation) => conversation.id !== conversationId);
+    if (wasActive) {
+        assistantState.activeConversationId = assistantState.conversations[0]?.id ?? null;
+        resetLiveExchangeView();
+    }
+    persistConversations();
+    renderTranscript();
+    renderConversationList();
 }
 
-async function loadHistory() {
-    assistantElements.historyRefresh.disabled = true;
-    assistantElements.historyError.hidden = true;
-    try {
-        const outputs = await requestJson("/api/llm/outputs?limit=50");
-        renderHistory(outputs);
-    } catch (error) {
-        assistantElements.historyError.textContent = error.message;
-        assistantElements.historyError.hidden = false;
-    } finally {
-        assistantElements.historyRefresh.disabled = false;
-    }
+function renderConversationList() {
+    const list = assistantElements.historyList;
+    list.replaceChildren();
+    const conversations = assistantState.conversations;
+    assistantElements.historyEmpty.hidden = conversations.length > 0;
+    assistantElements.historyCount.textContent =
+        `${conversations.length} conversation${conversations.length === 1 ? "" : "s"}`;
+    conversations.forEach((conversation) => {
+        const item = document.createElement("div");
+        item.className = "history-item conversation-item"
+            + (conversation.id === assistantState.activeConversationId ? " is-selected" : "");
+
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "conversation-open";
+        const title = document.createElement("strong");
+        title.className = "history-item-prompt";
+        title.textContent = conversationTitle(conversation);
+        const meta = document.createElement("span");
+        meta.className = "history-item-meta";
+        const messageCount = conversation.entries.length + (conversation.pending ? 1 : 0);
+        meta.textContent = `${messageCount} message${messageCount === 1 ? "" : "s"}`;
+        open.append(title, meta);
+        open.addEventListener("click", () => openConversation(conversation.id));
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "conversation-delete";
+        remove.textContent = "Delete";
+        remove.setAttribute("aria-label", "Delete this conversation");
+        remove.addEventListener("click", () => deleteConversation(conversation.id));
+
+        item.append(open, remove);
+        list.append(item);
+    });
 }
 
 async function copyOutput() {
@@ -834,29 +1038,27 @@ async function copyOutput() {
                 throw new Error("Copy command rejected");
             }
         }
-        assistantElements.actionFeedback.textContent = "Réponse copiée dans le presse-papiers.";
-        assistantElements.copyButton.querySelector("span").textContent = "Copié";
+        assistantElements.actionFeedback.textContent = "Response copied to the clipboard.";
+        assistantElements.copyButton.querySelector("span").textContent = "Copied";
         window.setTimeout(() => {
             assistantElements.actionFeedback.textContent = "";
-            assistantElements.copyButton.querySelector("span").textContent = "Copier";
+            assistantElements.copyButton.querySelector("span").textContent = "Copy";
         }, 2500);
     } catch {
         assistantElements.actionFeedback.textContent =
-            "Impossible de copier automatiquement. Sélectionnez le texte de la réponse.";
+            "Automatic copy failed. Select the response text manually.";
     }
 }
 
 assistantElements.form.addEventListener("submit", submitPrompt);
-assistantElements.form.querySelectorAll('input[name="source"]').forEach((input) => {
-    input.addEventListener("change", updateSourceInterface);
-});
 assistantElements.prompt.addEventListener("input", () => {
     assistantElements.prompt.setCustomValidity("");
     assistantElements.promptCount.textContent = String(assistantElements.prompt.value.length);
 });
 assistantElements.prompt.addEventListener("keydown", (event) => {
-    if (event.ctrlKey && event.key === "Enter") {
-        submitPrompt(event);
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        assistantElements.form.requestSubmit();
     }
 });
 document.querySelectorAll("[data-prompt-suggestion]").forEach((button) => {
@@ -875,7 +1077,8 @@ assistantElements.copyButton.addEventListener("click", copyOutput);
 assistantElements.actionConfirm.addEventListener("click", confirmNoteAction);
 assistantElements.actionCancel.addEventListener("click", resetNoteAction);
 assistantElements.archiveButton.addEventListener("click", archiveCurrentOutput);
-assistantElements.historyRefresh.addEventListener("click", loadHistory);
+assistantElements.historyRefresh.addEventListener("click", newConversation);
+assistantElements.clearTranscript.addEventListener("click", clearConversation);
 assistantElements.createNoteButton.addEventListener("click", openCreateDraft);
 assistantElements.createSearchButton.addEventListener("click", openSearchFromCurrentOutput);
 assistantElements.insertNoteButton.addEventListener("click", openInsertDraft);
@@ -897,9 +1100,9 @@ if (window.bootstrap) {
 } else {
     assistantElements.createNoteButton.disabled = true;
     assistantElements.insertNoteButton.disabled = true;
-    assistantElements.createNoteButton.title = "Le composant de prévisualisation est indisponible.";
-    assistantElements.insertNoteButton.title = "Le composant de prévisualisation est indisponible.";
+    assistantElements.createNoteButton.title = "The preview component is unavailable.";
+    assistantElements.insertNoteButton.title = "The preview component is unavailable.";
 }
 
-updateSourceInterface();
-loadHistory();
+restoreConversation();
+loadModels();

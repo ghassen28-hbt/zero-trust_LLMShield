@@ -69,7 +69,7 @@ def get_session_material(request: Request) -> tuple[AuthenticatedUser, str] | No
 def require_user(request: Request) -> AuthenticatedUser:
     material = get_session_material(request)
     if material is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentification requise.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
     return material[0]
 
 

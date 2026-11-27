@@ -12,20 +12,20 @@ from backend.db.initialize import initialize_database
 
 
 def main() -> None:
-    name = input("Nom de l’organisation : ").strip()
-    full_name = input("Nom complet du directeur initial : ").strip()
-    email = input("Adresse e-mail : ").strip().lower()
+    name = input("Organization name: ").strip()
+    full_name = input("Full name of the initial director: ").strip()
+    email = input("Email address : ").strip().lower()
     if not name or not full_name or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-        raise SystemExit("Informations d’initialisation invalides.")
-    password = getpass.getpass("Mot de passe initial (12 caractères min.) : ")
-    confirmation = getpass.getpass("Confirmer le mot de passe : ")
+        raise SystemExit("Invalid initialization details.")
+    password = getpass.getpass("Initial password (12 characters min.): ")
+    confirmation = getpass.getpass("Confirm le mot de passe : ")
     if len(password) < 12 or password != confirmation:
-        raise SystemExit("Le mot de passe est trop court ou les confirmations diffèrent.")
+        raise SystemExit("The password is too short or the confirmations differ.")
     password_hash = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2).hash(password)
     with open_database_connection() as connection:
         existing = connection.execute("SELECT 1 FROM users LIMIT 1").fetchone()
         if existing:
-            raise SystemExit("Un utilisateur existe déjà; l’initialisation est refusée.")
+            raise SystemExit("A user already exists; initialization is refused.")
         org = connection.execute(
             "INSERT INTO organizations (name) VALUES (%s) RETURNING id", (name,)
         ).fetchone()
@@ -44,7 +44,7 @@ def main() -> None:
             "UPDATE notes SET created_by_user_id = %s, organization_id = %s WHERE created_by_user_id IS NULL",
             (user[0], org[0]),
         )
-    print("Compte directeur créé; les notes historiques lui sont attribuées en privé.")
+    print("Director account created; historical notes are privately assigned to it.")
 
 
 if __name__ == "__main__":

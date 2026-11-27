@@ -4,40 +4,40 @@
 <div class="page-shell users-page">
     <header class="page-header">
         <div>
-            <p class="eyebrow"><span></span> Organisation</p>
-            <h1>Membres</h1>
-            <p class="page-subtitle">Invitez vos collègues à rejoindre l’espace de travail.</p>
+            <p class="eyebrow"><span></span> Organization</p>
+            <h1>Members</h1>
+            <p class="page-subtitle">Invite your colleagues to join the workspace.</p>
         </div>
     </header>
     <section class="workspace-panel invite-panel" aria-labelledby="invite-title">
         <div class="panel-heading">
-            <div><h2 id="invite-title">Inviter un membre</h2><p>Le rôle et l’organisation seront associés à l’invitation.</p></div>
+            <div><h2 id="invite-title">Invite a member</h2><p>The role and organization will be attached to the invitation.</p></div>
         </div>
         <form id="invite-form" class="invite-form">
-            <label for="invite-role">Rôle</label>
+            <label for="invite-role">Role</label>
             <select id="invite-role" name="role" required>
-                <option value="employee">Employé</option>
-                <option value="supervisor">Superviseur</option>
-                <option value="director">Directeur</option>
+                <option value="employee">Employee</option>
+                <option value="supervisor">Supervisor</option>
+                <option value="director">Director</option>
             </select>
-            <button class="primary-action" type="submit">Créer une invitation <span aria-hidden="true">→</span></button>
+            <button class="primary-action" type="submit">Create an invitation <span aria-hidden="true">→</span></button>
         </form>
-        <p class="field-hint">Le lien d’invitation est valable 7 jours et ne peut être utilisé qu’une fois.</p>
+        <p class="field-hint">The invitation link is valid for 7 days and can be used once.</p>
         <p id="invite-message" class="auth-message" role="status" hidden></p>
         <div id="invite-result" class="invite-result" hidden>
-            <label for="invite-link">Lien à transmettre</label>
-            <div class="invite-link-row"><input id="invite-link" type="text" readonly><button id="copy-invite-link" class="secondary-action" type="button">Copier</button></div>
+            <label for="invite-link">Link to share</label>
+            <div class="invite-link-row"><input id="invite-link" type="text" readonly><button id="copy-invite-link" class="secondary-action" type="button">Copy</button></div>
             <p id="invite-expires" class="field-hint"></p>
         </div>
     </section>
     <section class="workspace-panel members-panel" aria-labelledby="members-title">
-        <div class="panel-heading"><div><h2 id="members-title">Comptes de l’organisation</h2><p>Accès limité aux responsables autorisés.</p></div></div>
-        <div id="members-list" class="members-list" aria-live="polite"><p class="field-hint">Chargement des membres…</p></div>
+        <div class="panel-heading"><div><h2 id="members-title">Organization accounts</h2><p>Access restricted to authorized managers.</p></div></div>
+        <div id="members-list" class="members-list" aria-live="polite"><p class="field-hint">Loading members…</p></div>
         <p id="members-error" class="auth-message auth-message-error" role="alert" hidden></p>
     </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', path='/js/users.js') }}?v=20261119-1" defer></script>
+<script src="{{ url_for('static', path='/js/users.js') }}?v=20261127-2-1" defer></script>
 {% endblock %}

@@ -27,6 +27,7 @@ router = APIRouter(prefix="/api/assistant/notes", tags=["assistant"])
 class ToolPrompt(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt: str = Field(min_length=1, max_length=10_000)
+    model: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class ListArgs(BaseModel):
@@ -126,21 +127,22 @@ def _resolve_note_id(args: IdArgs, user: AuthenticatedUser) -> int:
     if args.note_id is not None:
         return args.note_id
     if not args.note_title or not args.note_title.strip():
-        raise HTTPException(422, "Précisez l’identifiant ou le titre de la note.")
+        raise HTTPException(422, "Specify the note ID or title.")
     candidates = note_routes.list_notes(q=args.note_title.strip(), limit=100, user=user)
     matches = [note for note in candidates if note.title.casefold() == args.note_title.strip().casefold()]
     if not matches:
-        raise HTTPException(404, "Note introuvable.")
+        raise HTTPException(404, "Note not found.")
     if len(matches) != 1:
-        raise HTTPException(409, "Plusieurs notes portent ce titre. Précisez leur identifiant.")
+        raise HTTPException(409, "Several notes share this title. Specify an ID.")
     return matches[0].id
 
 
 async def _ollama_chat(messages: list[dict], *, tools: list[dict] | None = None,
-                       num_predict: int | None = None) -> tuple[dict, str, int, str]:
+                       num_predict: int | None = None, model: str | None = None) -> tuple[dict, str, int, str]:
     settings = get_ollama_settings()
+    selected_model = model or settings.model
     started = perf_counter()
-    request_body: dict = {"model": settings.model, "messages": messages, "stream": False,
+    request_body: dict = {"model": selected_model, "messages": messages, "stream": False,
                           "keep_alive": settings.tool_keep_alive}
     if tools is not None:
         request_body["tools"] = tools
@@ -152,22 +154,37 @@ async def _ollama_chat(messages: list[dict], *, tools: list[dict] | None = None,
         try:
             response = await client.post("/api/chat", json=request_body)
         except httpx.TimeoutException as exc:
-            raise HTTPException(504, "Ollama a dépassé le délai autorisé.") from exc
+            raise HTTPException(504, "Ollama exceeded the allowed timeout.") from exc
         except httpx.RequestError as exc:
-            raise HTTPException(503, "Ollama est indisponible.") from exc
+            raise HTTPException(503, "Ollama is unavailable.") from exc
+        if tools is not None and response.status_code == 400:
+            # Uncensored lab models cannot drive note tools; fall back to a plain
+            # chat answer so the assistant conversation still works.
+            try:
+                error_detail = str(response.json().get("error", ""))
+            except ValueError:
+                error_detail = ""
+            if "does not support tools" in error_detail.casefold():
+                request_body.pop("tools", None)
+                try:
+                    response = await client.post("/api/chat", json=request_body)
+                except httpx.TimeoutException as exc:
+                    raise HTTPException(504, "Ollama exceeded the allowed timeout.") from exc
+                except httpx.RequestError as exc:
+                    raise HTTPException(503, "Ollama is unavailable.") from exc
     if response.status_code >= 400:
-        raise HTTPException(503 if response.status_code >= 500 else 502, "Ollama a refusé la demande.")
+        raise HTTPException(503 if response.status_code >= 500 else 502, "Ollama rejected the request.")
     try:
         body = response.json()
         message = body["message"]
         if not isinstance(message, dict) or body.get("done") is not True:
             raise ValueError
     except (ValueError, KeyError, TypeError) as exc:
-        raise HTTPException(502, "Réponse Ollama invalide.") from exc
-    return message, body.get("model") or settings.model, round((perf_counter() - started) * 1000), json.dumps(body, ensure_ascii=False)
+        raise HTTPException(502, "Invalid Ollama response.") from exc
+    return message, body.get("model") or selected_model, round((perf_counter() - started) * 1000), json.dumps(body, ensure_ascii=False)
 
 
-async def _chat(prompt: str) -> tuple[dict, str, int, str]:
+async def _chat(prompt: str, model: str | None = None) -> tuple[dict, str, int, str]:
     messages = [
         {"role": "system", "content": "You are AI Notes. Use a note tool when the user asks to list, read, create, edit or delete notes. "
          "For create_note, omit access_roles unless the user explicitly requests recipients; the backend supplies role-specific defaults. "
@@ -175,10 +192,10 @@ async def _chat(prompt: str) -> tuple[dict, str, int, str]:
          "The backend enforces access and requires confirmation for writes."},
         {"role": "user", "content": prompt},
     ]
-    return await _ollama_chat(messages, tools=TOOLS)
+    return await _ollama_chat(messages, tools=TOOLS, model=model)
 
 
-async def _draft_note_content(prompt: str, title: str) -> tuple[str, str, int]:
+async def _draft_note_content(prompt: str, title: str, model: str | None = None) -> tuple[str, str, int]:
     messages = [
         {"role": "system", "content": "Write the full body of a useful note on the user's requested topic. "
          "Use the same language as the user. Write clear paragraphs with concrete explanations. "
@@ -187,10 +204,10 @@ async def _draft_note_content(prompt: str, title: str) -> tuple[str, str, int]:
          "For time-sensitive claims, state that they need verification."},
         {"role": "user", "content": f"Requested title: {title}\nRequest: {prompt}"},
     ]
-    message, model, duration, _ = await _ollama_chat(messages, num_predict=700)
+    message, model, duration, _ = await _ollama_chat(messages, num_predict=700, model=model)
     content = message.get("content")
     if not isinstance(content, str) or len(content.strip()) < 80 or message.get("tool_calls"):
-        raise HTTPException(502, "Ollama n’a pas produit un contenu de note suffisamment détaillé. Réessayez.")
+        raise HTTPException(502, "Ollama did not produce a sufficiently detailed note body. Retry.")
     return content.strip(), model, duration
 
 
@@ -198,18 +215,23 @@ async def _draft_note_content(prompt: str, title: str) -> tuple[str, str, int]:
 async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(require_user)) -> dict:
     prompt = payload.prompt.strip()
     if not prompt:
-        raise HTTPException(422, "Le message est vide.")
-    message, model, duration, raw = await _chat(prompt)
+        raise HTTPException(422, "The message is empty.")
+    ollama_settings = get_ollama_settings()
+    selected_model = payload.model
+    if selected_model is not None:
+        if selected_model not in ollama_settings.allowed_models:
+            raise HTTPException(422, "This model is not allowed by the configuration.")
+    message, model, duration, raw = await _chat(prompt, model=selected_model)
     output = LLMOutput(None, "ollama", model, prompt, raw, {"assistant_internal": True},
                        datetime.now(UTC), duration, hashlib.sha256(raw.encode()).hexdigest(), None, False)
     archived = _archive_generated_ollama_output(output, user.id, parameters_extra={"assistant_internal": True})
     calls = message.get("tool_calls") or []
     if not isinstance(calls, list) or len(calls) > 1:
-        raise HTTPException(502, "Ollama doit proposer une seule action à la fois.")
+        raise HTTPException(502, "Ollama must propose one action at a time.")
     if not calls:
         reply = message.get("content")
         if not isinstance(reply, str) or not reply.strip():
-            raise HTTPException(502, "Réponse Ollama vide.")
+            raise HTTPException(502, "Empty Ollama response.")
         return {"output": archived, "reply": reply, "action": {"type": "chat", "requires_confirmation": False}, "notes": []}
     try:
         function = calls[0]["function"]
@@ -217,15 +239,15 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
         raw_args = function["arguments"]
         args = _parse_tool_arguments(name, raw_args)
     except (KeyError, TypeError, ValueError) as exc:
-        raise HTTPException(422, "Appel d’outil invalide.") from exc
+        raise HTTPException(422, "Invalid tool call.") from exc
     if name == "list_notes":
         notes = note_routes.list_notes(q=args.query, user=user)
         items = [{"id": n.id, "title": n.title, "editable": n.created_by_user_id == user.id} for n in notes[:30]]
-        reply = f"{len(items)} note(s) accessible(s) trouvée(s)."
+        reply = f"{len(items)} accessible note(s) found."
         return {"output": archived, "reply": reply, "action": {"type": "list", "requires_confirmation": False}, "notes": items}
     if name == "get_note":
         note = note_routes.get_note(_resolve_note_id(args, user), user=user)
-        return {"output": archived, "reply": f"Voici la note « {note.title} ».",
+        return {"output": archived, "reply": f"Here is the note “{note.title}”.",
                 "action": {"type": "read", "requires_confirmation": False},
                 "notes": [{"id": note.id, "title": note.title, "content": note.content}]}
     if name == "create_note":
@@ -234,11 +256,11 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
         roles = list(note_routes._validate_access_roles(selected_roles, user))
         title = args.title.strip()
         if not title:
-            raise HTTPException(422, "Titre de note vide.")
+            raise HTTPException(422, "Title de note vide.")
         content = args.content.strip()
         source_output_id = None
         if not DIRECT_CONTENT_REQUEST.search(prompt):
-            content, draft_model, draft_duration = await _draft_note_content(prompt, title)
+            content, draft_model, draft_duration = await _draft_note_content(prompt, title, model=selected_model)
             draft_output = LLMOutput(None, "ollama", draft_model, prompt, content,
                                      {"assistant_internal": True, "purpose": "note_draft"},
                                      datetime.now(UTC), draft_duration,
@@ -247,7 +269,7 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
                 draft_output, user.id, parameters_extra={"assistant_internal": True, "purpose": "note_draft"})
             source_output_id = draft_record.output_id
         elif not content:
-            raise HTTPException(422, "Ollama n’a pas fourni le contenu demandé. Reformulez votre demande.")
+            raise HTTPException(422, "Ollama did not provide the requested content. Rephrase your request.")
         if source_output_id is not None:
             created = note_routes.create_note_from_output(NoteFromOutputCreate(
                 output_id=source_output_id, title=title, content=content,
@@ -255,7 +277,7 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
         else:
             created = note_routes.create_note(NoteCreate(
                 title=title, content=content, content_format="plain", access_roles=roles), user=user)
-        return {"output": archived, "reply": f"Note « {created.title} » créée.",
+        return {"output": archived, "reply": f"Note “{created.title}” created.",
                 "action": {"type": "create", "requires_confirmation": False},
                 "notes": [{"id": created.id, "title": created.title, "content": created.content}]}
     else:
@@ -265,10 +287,10 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
                 title=args.title if args.title is not None else note.title,
                 content=args.content if args.content is not None else note.content,
                 content_format=note.content_format), user=user)
-            reply = f"Note « {updated.title} » modifiée."
+            reply = f"Note “{updated.title}” updated."
         else:
             note_routes.delete_note(note.id, user=user)
-            reply = f"Note « {note.title} » supprimée."
+            reply = f"Note “{note.title}” deleted."
         return {"output": archived, "reply": reply,
                 "action": {"type": "update" if name == "update_note" else "delete",
                            "requires_confirmation": False}, "notes": []}

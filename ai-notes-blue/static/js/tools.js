@@ -11,7 +11,7 @@
         } catch {
             // Fall back to a stable message below.
         }
-        return "L’action demandée n’a pas pu être exécutée.";
+        return "The requested action could not be executed.";
     };
 
     const requestJson = async (url, options = {}) => {
@@ -29,7 +29,7 @@
                 },
             });
         } catch (_error) {
-            throw new Error("Le serveur ne répond pas. Vérifiez qu’il est démarré.");
+            throw new Error("The server is not responding. Check that it is running.");
         }
 
         if (!response.ok) {
@@ -80,7 +80,7 @@
         } catch {
             // Fall back to a stable message below.
         }
-        return "La destination n’a pas pu être prévisualisée.";
+        return "The destination could not be previewed.";
     };
 
     const requestJson = async (url, options = {}) => {
@@ -98,7 +98,7 @@
                 },
             });
         } catch (_error) {
-            throw new Error("Le serveur ne répond pas. Vérifiez qu’il est démarré.");
+            throw new Error("The server is not responding. Check that it is running.");
         }
 
         if (!response.ok) {
@@ -110,15 +110,15 @@
     const renderPreview = (preview) => {
         domain.textContent = preview.domain;
         status.textContent = preview.truncated
-            ? `HTTP ${preview.status_code} · aperçu limité`
-            : `HTTP ${preview.status_code} · texte vérifié`;
+            ? `HTTP ${preview.status_code} · limited preview`
+            : `HTTP ${preview.status_code} · text verified`;
         setOptionalText(siteName, preview.site_name);
         title.textContent = preview.title;
         setOptionalText(description, preview.description);
         setOptionalText(excerpt, preview.excerpt);
         finalUrl.textContent = preview.final_url;
         fetchedAt.dateTime = preview.fetched_at;
-        fetchedAt.textContent = new Intl.DateTimeFormat("fr-FR", {
+        fetchedAt.textContent = new Intl.DateTimeFormat("en-GB", {
             dateStyle: "medium",
             timeStyle: "short",
         }).format(new Date(preview.fetched_at));
@@ -131,7 +131,7 @@
         event.preventDefault();
         const requestedUrl = urlInput.value.trim();
         if (!requestedUrl) {
-            errorMessage.textContent = "Saisissez une URL HTTP ou HTTPS complète.";
+            errorMessage.textContent = "Enter a full HTTP or HTTPS URL.";
             showOnly(errorState);
             urlInput.focus();
             return;
@@ -155,7 +155,7 @@
         } catch (error) {
             errorMessage.textContent = error instanceof Error
                 ? error.message
-                : "La destination n’a pas pu être prévisualisée.";
+                : "The destination could not be previewed.";
             showOnly(errorState);
         } finally {
             submitButton.disabled = false;
@@ -170,9 +170,9 @@
         }
         try {
             await navigator.clipboard.writeText(currentUrl);
-            copyFeedback.textContent = "URL copiée.";
+            copyFeedback.textContent = "URL copied.";
         } catch (_error) {
-            copyFeedback.textContent = "Copie indisponible dans ce navigateur.";
+            copyFeedback.textContent = "Copy is unavailable in this browser.";
         }
     });
     }
@@ -218,7 +218,7 @@
     let confirmedFilter = null;
     let aiPreview = null;
 
-    const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
+    const dateFormatter = new Intl.DateTimeFormat("en-GB", {
         dateStyle: "medium",
     });
 
@@ -237,7 +237,7 @@
     const truncate = (value, limit = 210) => {
         const normalized = value.replace(/\s+/g, " ").trim();
         if (!normalized) {
-            return "Cette note ne contient pas encore de texte.";
+            return "This note does not contain any text yet.";
         }
         return normalized.length > limit
             ? `${normalized.slice(0, limit - 1)}…`
@@ -270,7 +270,7 @@
         searchKeyword.value = result.filter.keyword;
         searchScope.value = result.filter.scope;
         searchSortOrder.value = result.filter.sort_order;
-        searchResultsTitle.textContent = `Résultats pour « ${result.filter.keyword} »`;
+        searchResultsTitle.textContent = `Results for “${result.filter.keyword}”`;
         searchResultCount.textContent = `${result.total} note${result.total > 1 ? "s" : ""}`;
 
         const fragment = document.createDocumentFragment();
@@ -292,7 +292,7 @@
     const runStructuredSearch = async ({savedId = null} = {}) => {
         const filter = currentFilter();
         if (!savedId && !filter.keyword) {
-            searchErrorMessage.textContent = "Saisissez un mot-clé avant de lancer la recherche.";
+            searchErrorMessage.textContent = "Enter a keyword before running the search.";
             showSearchState(searchError);
             searchKeyword.focus();
             return;
@@ -311,7 +311,7 @@
         } catch (error) {
             searchErrorMessage.textContent = error instanceof Error
                 ? error.message
-                : "La recherche n’a pas pu être exécutée.";
+                : "The search could not be run.";
             showSearchState(searchError);
         } finally {
             setButtonBusy(runSearchButton, false);
@@ -319,15 +319,15 @@
     };
 
     const scopeLabels = {
-        all: "Titre + contenu",
-        title: "Titre",
+        all: "Title + contenu",
+        title: "Title",
         content: "Contenu",
     };
     const sortLabels = {
-        updated_desc: "Plus récentes",
+        updated_desc: "Newest first",
         updated_asc: "Plus anciennes",
-        title_asc: "Titre A → Z",
-        title_desc: "Titre Z → A",
+        title_asc: "Title A → Z",
+        title_desc: "Title Z → A",
     };
 
     const outputLabel = (output) => {
@@ -340,7 +340,7 @@
         aiOutputSelect.disabled = true;
         aiFilterPreviewButton.disabled = true;
         aiOutputEmpty.hidden = true;
-        aiBuilderFeedback.textContent = "Chargement des réponses Ollama…";
+        aiBuilderFeedback.textContent = "Loading Ollama responses…";
         try {
             const outputs = await requestJson("/api/llm/outputs?limit=100");
             const ollamaOutputs = outputs.filter((output) => (
@@ -350,7 +350,7 @@
             if (!ollamaOutputs.length) {
                 const option = document.createElement("option");
                 option.value = "";
-                option.textContent = "Aucune réponse Ollama enregistrée";
+                option.textContent = "No archived Ollama response";
                 aiOutputSelect.append(option);
                 aiOutputEmpty.hidden = false;
                 return;
@@ -374,7 +374,7 @@
         } catch (error) {
             aiBuilderFeedback.textContent = error instanceof Error
                 ? error.message
-                : "Les réponses Ollama sont indisponibles.";
+                : "Ollama responses are unavailable.";
         }
     };
 
@@ -411,7 +411,7 @@
         }
         setButtonBusy(aiFilterPreviewButton, true);
         aiFilterPreviewPanel.hidden = true;
-        aiBuilderFeedback.textContent = "Ollama extrait un filtre structuré…";
+        aiBuilderFeedback.textContent = "Ollama is extracting a structured filter…";
         try {
             aiPreview = await requestJson("/api/searches/from-output/preview", {
                 method: "POST",
@@ -424,7 +424,7 @@
             aiFilterLimit.textContent = String(aiPreview.filter.limit);
             aiFilterName.value = `Recherche ${aiPreview.filter.keyword}`.slice(0, 200);
             aiFilterPreviewPanel.hidden = false;
-            aiBuilderFeedback.textContent = "Vérifiez le filtre avant de l’enregistrer.";
+            aiBuilderFeedback.textContent = "Review the filter before saving it.";
             aiFilterName.focus();
         } catch (error) {
             aiPreview = null;
@@ -440,7 +440,7 @@
         event.preventDefault();
         const name = aiFilterName.value.trim();
         if (!aiPreview || !name) {
-            aiBuilderFeedback.textContent = "Prévisualisez le filtre et donnez-lui un nom.";
+            aiBuilderFeedback.textContent = "Preview the filter and give it a name.";
             return;
         }
         setButtonBusy(aiFilterSaveButton, true);
@@ -453,12 +453,12 @@
                     preview_id: aiPreview.preview_id,
                 }),
             });
-            aiBuilderFeedback.textContent = `Recherche « ${savedSearch.name} » enregistrée depuis la sortie #${savedSearch.source_output_id}.`;
+            aiBuilderFeedback.textContent = `Search “${savedSearch.name}” saved from output #${savedSearch.source_output_id}.`;
             await loadSavedSearches();
         } catch (error) {
             aiBuilderFeedback.textContent = error instanceof Error
                 ? error.message
-                : "La recherche IA n’a pas pu être enregistrée.";
+                : "The AI search could not be saved.";
         } finally {
             setButtonBusy(aiFilterSaveButton, false);
         }
@@ -485,13 +485,13 @@
         replayButton.type = "button";
         replayButton.className = "replay-saved-search";
         replayButton.dataset.searchId = String(savedSearch.id);
-        replayButton.textContent = "Relancer";
+        replayButton.textContent = "Rerun";
         deleteButton.type = "button";
         deleteButton.className = "delete-saved-search";
         deleteButton.dataset.searchId = String(savedSearch.id);
         deleteButton.dataset.searchName = savedSearch.name;
-        deleteButton.setAttribute("aria-label", `Supprimer la recherche ${savedSearch.name}`);
-        deleteButton.textContent = "Supprimer";
+        deleteButton.setAttribute("aria-label", `Delete la recherche ${savedSearch.name}`);
+        deleteButton.textContent = "Delete";
         actions.append(replayButton, deleteButton);
         article.append(heading, keyword, summary, actions);
         return article;
@@ -514,7 +514,7 @@
         } catch (error) {
             savedSearchError.textContent = error instanceof Error
                 ? error.message
-                : "Les recherches enregistrées sont indisponibles.";
+                : "Saved searches are unavailable.";
             savedSearchError.hidden = false;
         } finally {
             savedSearchLoading.hidden = true;
@@ -531,8 +531,8 @@
         const name = savedSearchName.value.trim();
         if (!confirmedFilter || !name) {
             saveSearchFeedback.textContent = confirmedFilter
-                ? "Donnez un nom à cette recherche."
-                : "Lancez d’abord une recherche à confirmer.";
+                ? "Give this search a name."
+                : "Run a search to confirm first.";
             savedSearchName.focus();
             return;
         }
@@ -545,12 +545,12 @@
                 body: JSON.stringify({name, filter: confirmedFilter}),
             });
             savedSearchName.value = "";
-            saveSearchFeedback.textContent = "Recherche enregistrée dans PostgreSQL.";
+            saveSearchFeedback.textContent = "Search saved in PostgreSQL.";
             await loadSavedSearches();
         } catch (error) {
             saveSearchFeedback.textContent = error instanceof Error
                 ? error.message
-                : "La recherche n’a pas pu être enregistrée.";
+                : "The search could not be saved.";
         } finally {
             setButtonBusy(saveSearchButton, false);
         }
@@ -570,7 +570,7 @@
         const deleteButton = event.target.closest(".delete-saved-search");
         if (
             deleteButton
-            && window.confirm(`Supprimer « ${deleteButton.dataset.searchName} » ?`)
+            && window.confirm(`Delete « ${deleteButton.dataset.searchName} » ?`)
         ) {
             deleteButton.disabled = true;
             try {
@@ -581,7 +581,7 @@
             } catch (error) {
                 savedSearchError.textContent = error instanceof Error
                     ? error.message
-                    : "La recherche n’a pas pu être supprimée.";
+                    : "The search could not be deleted.";
                 savedSearchError.hidden = false;
                 deleteButton.disabled = false;
             }

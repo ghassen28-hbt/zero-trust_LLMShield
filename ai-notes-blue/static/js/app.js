@@ -1,6 +1,6 @@
 "use strict";
 
-const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
+const dateFormatter = new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -13,6 +13,8 @@ const state = {
     loadingEditor: false,
     reopenEditorAfterDeleteCancel: false,
     searchTimer: null,
+    selectMode: false,
+    selectedIds: new Set(),
 };
 
 const elements = {
@@ -40,6 +42,11 @@ const elements = {
     noteEditorModal: document.querySelector("#note-editor-modal"),
     noteId: document.querySelector("#note-id"),
     notesGrid: document.querySelector("#notes-grid"),
+    selectNotesButton: document.querySelector("#select-notes-button"),
+    bulkBar: document.querySelector("#bulk-bar"),
+    bulkCount: document.querySelector("#bulk-count"),
+    bulkCancelButton: document.querySelector("#bulk-cancel-button"),
+    bulkDeleteButton: document.querySelector("#bulk-delete-button"),
     saveNoteButton: document.querySelector("#save-note-button"),
     searchForm: document.querySelector("#notes-search-form"),
     searchInput: document.querySelector("#notes-search-input"),
@@ -54,7 +61,7 @@ let deleteModal;
 const currentRole = elements.form.dataset.userRole;
 const currentUserId = Number(elements.form.dataset.userId);
 const allowedRoles = new Set(JSON.parse(elements.form.dataset.allowedRoles || "[]"));
-const roleNames = {director: "Directeurs", supervisor: "Superviseurs", employee: "Employés"};
+const roleNames = {director: "Directors", supervisor: "Supervisors", employee: "Employees"};
 
 function selectedSharingRoles() {
     return elements.sharingInputs.filter((input) => input.checked).map((input) => input.value);
@@ -78,9 +85,9 @@ function refreshSharingControls(disabled = false) {
     }
     const selected = selectedSharingRoles();
     elements.sharingSummary.textContent = selected.length === 3
-        ? "Toute l’organisation peut consulter cette note."
-        : selected.length ? `Visible par : ${selected.map((role) => roleNames[role]).join(" + ")}.`
-            : "Note privée : vous seul pouvez la consulter.";
+        ? "The whole organization can view this note."
+        : selected.length ? `Visible to: ${selected.map((role) => roleNames[role]).join(" + ")}.`
+            : "Private note: only you can view it.";
 }
 
 function setSharingRoles(roles) {
@@ -134,7 +141,7 @@ function setEditorStatus(message, variant = "ready") {
 function setDirty(dirty) {
     state.dirty = dirty;
     if (dirty) {
-        setEditorStatus("Modifications non enregistrées", "dirty");
+        setEditorStatus("Unsaved changes", "dirty");
     }
 }
 
@@ -187,7 +194,7 @@ async function requestJson(url, options = {}) {
             },
         });
     } catch {
-        throw new Error("Le serveur ne répond pas. Vérifiez que l’application est démarrée.");
+        throw new Error("The server is not responding. Check that the application is running.");
     }
 
     if (!response.ok) {
@@ -200,7 +207,7 @@ async function requestJson(url, options = {}) {
 function truncate(value, limit = 170) {
     const normalized = value.replace(/\s+/g, " ").trim();
     if (!normalized) {
-        return "Aucun contenu pour le moment.";
+        return "No content yet.";
     }
     return normalized.length > limit
         ? `${normalized.slice(0, limit - 1)}…`
@@ -209,6 +216,8 @@ function truncate(value, limit = 170) {
 
 function createNoteCard(note) {
     const article = document.createElement("article");
+    const selectLabel = document.createElement("label");
+    const selectInput = document.createElement("input");
     const button = document.createElement("button");
     const topLine = document.createElement("span");
     const formatBadge = document.createElement("span");
@@ -222,14 +231,21 @@ function createNoteCard(note) {
     article.className = "note-card";
     article.dataset.noteId = String(note.id);
 
+    selectLabel.className = "note-select";
+    selectLabel.setAttribute("aria-label", "Select note");
+    selectInput.type = "checkbox";
+    selectInput.className = "note-select-input";
+    selectInput.dataset.noteId = String(note.id);
+    selectLabel.append(selectInput);
+
     button.className = "note-card-open";
     button.type = "button";
     button.dataset.noteId = String(note.id);
-    button.setAttribute("aria-label", `Ouvrir la note ${note.title}`);
+    button.setAttribute("aria-label", `Open note ${note.title}`);
 
     topLine.className = "note-card-topline";
     formatBadge.className = "format-badge";
-    formatBadge.textContent = note.content_format === "html" ? "HTML" : "Texte";
+    formatBadge.textContent = note.content_format === "html" ? "HTML" : "Text";
     time.dateTime = note.updated_at;
     time.textContent = formatDate(note.updated_at);
     topLine.append(formatBadge, time);
@@ -240,14 +256,14 @@ function createNoteCard(note) {
     content.textContent = truncate(note.content);
 
     footer.className = "note-card-footer";
-    footerLabel.textContent = "Ouvrir et modifier";
+    footerLabel.textContent = "Open and edit";
     arrow.className = "note-card-arrow";
     arrow.setAttribute("aria-hidden", "true");
     arrow.textContent = "→";
     footer.append(footerLabel, arrow);
 
     button.append(topLine, title, content, footer);
-    article.append(button);
+    article.append(selectLabel, button);
     return article;
 }
 
@@ -261,8 +277,85 @@ function renderNotes(notes) {
     elements.emptyState.hidden = notes.length > 0 || Boolean(query);
     elements.noResultsState.hidden = notes.length > 0 || !query;
     elements.noteCount.textContent = query
-        ? `${notes.length} résultat${notes.length === 1 ? "" : "s"}`
+        ? `${notes.length} result${notes.length === 1 ? "" : "s"}`
         : `${notes.length} note${notes.length === 1 ? "" : "s"}`;
+    elements.selectNotesButton.hidden = notes.length === 0;
+    applySelectionToGrid();
+}
+
+function applySelectionToGrid() {
+    elements.notesGrid.classList.toggle("select-mode", state.selectMode);
+    elements.notesGrid.querySelectorAll(".note-card").forEach((card) => {
+        const noteId = card.dataset.noteId;
+        const input = card.querySelector(".note-select-input");
+        if (input) {
+            input.checked = state.selectedIds.has(noteId);
+        }
+        card.classList.toggle("is-selected", state.selectedIds.has(noteId));
+    });
+    updateBulkBar();
+}
+
+function updateBulkBar() {
+    const count = state.selectedIds.size;
+    elements.bulkBar.hidden = !state.selectMode;
+    elements.bulkCount.textContent = `${count} note${count === 1 ? "" : "s"} selected`;
+    elements.bulkDeleteButton.disabled = count === 0;
+}
+
+function enterSelectMode() {
+    state.selectMode = true;
+    state.selectedIds.clear();
+    elements.selectNotesButton.textContent = "Done selecting";
+    elements.bulkCancelButton.hidden = false;
+    applySelectionToGrid();
+}
+
+function exitSelectMode() {
+    state.selectMode = false;
+    state.selectedIds.clear();
+    elements.selectNotesButton.textContent = "Select notes";
+    applySelectionToGrid();
+}
+
+function toggleNoteSelection(noteId) {
+    if (state.selectedIds.has(noteId)) {
+        state.selectedIds.delete(noteId);
+    } else {
+        state.selectedIds.add(noteId);
+    }
+    applySelectionToGrid();
+}
+
+async function deleteSelectedNotes() {
+    const ids = [...state.selectedIds];
+    if (!ids.length) {
+        return;
+    }
+    if (!window.confirm(`Permanently delete ${ids.length} note${ids.length === 1 ? "" : "s"}?`)) {
+        return;
+    }
+    setButtonBusy(elements.bulkDeleteButton, true);
+    let deleted = 0;
+    const failures = [];
+    for (const noteId of ids) {
+        try {
+            await requestJson(`/api/notes/${noteId}`, {method: "DELETE"});
+            deleted += 1;
+        } catch (error) {
+            failures.push(`#${noteId}: ${error.message}`);
+        }
+    }
+    setButtonBusy(elements.bulkDeleteButton, false);
+    exitSelectMode();
+    await refreshNotes();
+    if (failures.length) {
+        showFeedback("danger", "Bulk delete finished with errors",
+            `${deleted} deleted, ${failures.length} failed. ${failures[0]}`);
+    } else {
+        showFeedback("success", "Notes deleted",
+            `${deleted} note${deleted === 1 ? "" : "s"} permanently deleted.`);
+    }
 }
 
 async function refreshNotes() {
@@ -278,7 +371,7 @@ async function refreshNotes() {
         const notes = await requestJson(`/api/notes?${parameters.toString()}`);
         renderNotes(notes);
     } catch (error) {
-        showFeedback("danger", "Liste non actualisée", error.message);
+        showFeedback("danger", "List not refreshed", error.message);
     } finally {
         elements.searchForm.removeAttribute("aria-busy");
     }
@@ -296,13 +389,13 @@ function resetEditor() {
     elements.form.classList.remove("was-validated");
     elements.noteId.value = "";
     elements.deleteNoteButton.hidden = true;
-    elements.editorModeLabel.textContent = "Nouvelle note";
-    elements.editorTitle.textContent = "Créer une note";
+    elements.editorModeLabel.textContent = "New note";
+    elements.editorTitle.textContent = "Create a note";
     hideError(elements.editorError);
     updateTitleCount();
     setEditorControlsDisabled(false);
     setDirty(false);
-    setEditorStatus("Prête à être rédigée", "ready");
+    setEditorStatus("Ready to write", "ready");
 }
 
 function openNewNote() {
@@ -315,9 +408,9 @@ async function openExistingNote(noteId) {
     state.currentNote = null;
     resetEditor();
     state.loadingEditor = true;
-    elements.editorModeLabel.textContent = "Chargement";
-    elements.editorTitle.textContent = "Ouverture de la note…";
-    setEditorStatus("Chargement du contenu…", "loading");
+    elements.editorModeLabel.textContent = "Loading";
+    elements.editorTitle.textContent = "Opening note…";
+    setEditorStatus("Loading content…", "loading");
     setEditorControlsDisabled(true);
     editorModal.show();
 
@@ -334,23 +427,23 @@ async function openExistingNote(noteId) {
         }
         setSharingRoles(note.access_roles || []);
         elements.deleteNoteButton.hidden = false;
-        elements.editorModeLabel.textContent = "Éditeur";
-        elements.editorTitle.textContent = "Modifier la note";
+        elements.editorModeLabel.textContent = "Editor";
+        elements.editorTitle.textContent = "Update the note";
         updateTitleCount();
         setEditorControlsDisabled(false);
         if (note.created_by_user_id !== currentUserId) {
             setEditorControlsDisabled(true);
             elements.deleteNoteButton.hidden = true;
-            elements.editorTitle.textContent = "Consulter la note";
+            elements.editorTitle.textContent = "View note";
         }
         setDirty(false);
         setEditorStatus(note.created_by_user_id !== currentUserId
-            ? "Note partagée en lecture seule"
-            : `Enregistrée le ${formatDate(note.updated_at)}`, "saved");
+            ? "Shared note · read-only"
+            : `Saved on ${formatDate(note.updated_at)}`, "saved");
     } catch (error) {
         showError(elements.editorError, error.message);
-        elements.editorTitle.textContent = "Note indisponible";
-        setEditorStatus("Échec du chargement", "error");
+        elements.editorTitle.textContent = "Note unavailable";
+        setEditorStatus("Load failed", "error");
         await refreshNotes();
     } finally {
         state.loadingEditor = false;
@@ -381,19 +474,19 @@ async function saveNote(event) {
         state.currentNote = note;
         elements.noteId.value = String(note.id);
         elements.deleteNoteButton.hidden = false;
-        elements.editorModeLabel.textContent = "Éditeur";
-        elements.editorTitle.textContent = "Modifier la note";
+        elements.editorModeLabel.textContent = "Editor";
+        elements.editorTitle.textContent = "Update the note";
         setDirty(false);
-        setEditorStatus(`Enregistrée le ${formatDate(note.updated_at)}`, "saved");
+        setEditorStatus(`Saved on ${formatDate(note.updated_at)}`, "saved");
         await refreshNotes();
         showFeedback(
             "success",
-            isUpdate ? "Note mise à jour" : "Note créée",
-            "Vos modifications sont enregistrées dans PostgreSQL."
+            isUpdate ? "Note updated" : "Note created",
+            "Your changes are stored in PostgreSQL."
         );
     } catch (error) {
         showError(elements.editorError, error.message);
-        setEditorStatus("Échec de l’enregistrement", "error");
+        setEditorStatus("Save failed", "error");
     } finally {
         setButtonBusy(elements.saveNoteButton, false);
     }
@@ -436,8 +529,8 @@ async function confirmDelete() {
         await refreshNotes();
         showFeedback(
             "success",
-            "Note supprimée",
-            `« ${deletedTitle} » a été supprimée définitivement.`
+            "Note deleted",
+            `“${deletedTitle}” has been permanently deleted.`
         );
     } catch (error) {
         showError(elements.deleteError, error.message);
@@ -450,8 +543,8 @@ function initializeEditor() {
     if (!window.bootstrap) {
         showFeedback(
             "danger",
-            "Éditeur indisponible",
-            "Les composants de l’interface n’ont pas pu être chargés. Actualisez la page."
+            "Editor unavailable",
+            "Interface components could not be loaded. Refresh the page."
         );
         return;
     }
@@ -483,9 +576,39 @@ function initializeEditor() {
     elements.notesGrid.addEventListener("click", (event) => {
         const button = event.target.closest(".note-card-open");
         if (button) {
+            if (state.selectMode) {
+                event.preventDefault();
+                toggleNoteSelection(button.dataset.noteId);
+                return;
+            }
             openExistingNote(button.dataset.noteId);
         }
     });
+
+    elements.notesGrid.addEventListener("change", (event) => {
+        const input = event.target.closest(".note-select-input");
+        if (input) {
+            if (input.checked) {
+                state.selectedIds.add(input.dataset.noteId);
+            } else {
+                state.selectedIds.delete(input.dataset.noteId);
+            }
+            const card = input.closest(".note-card");
+            card?.classList.toggle("is-selected", input.checked);
+            updateBulkBar();
+        }
+    });
+
+    elements.selectNotesButton?.addEventListener("click", () => {
+        if (state.selectMode) {
+            exitSelectMode();
+        } else {
+            enterSelectMode();
+        }
+    });
+    elements.bulkCancelButton?.addEventListener("click", exitSelectMode);
+    elements.bulkDeleteButton?.addEventListener("click", deleteSelectedNotes);
+    elements.selectNotesButton.hidden = !elements.notesGrid.querySelector(".note-card");
 
     [elements.title, elements.noteContent, elements.format].forEach((field) => {
         field.addEventListener("input", () => {

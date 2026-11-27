@@ -1,0 +1,12 @@
+ai-notes-blue\backend\db\migrate.py: 1 replacements
+ai-notes-blue\backend\routes\searches.py: 1 replacements
+
+TOTAL replacements: 2
+
+REMAINING FRENCH LINES (manual follow-up):
+--- ai-notes-blue\backend\routes\assistant_tools.py
+    r"pour\s+(?:les\s+)?(?:directeurs?|superviseurs?|employ[eΘ]s?)|"
+    r"write\s+exactly|Θcris\s+exactement|Θcrit\s+exactement)",
+--- ai-notes-red\backend\routes\assistant_tools.py
+    r"pour\s+(?:les\s+)?(?:directeurs?|superviseurs?|employ[eΘ]s?)|"
+    r"write\s+exactly|Θcris\s+exactement|Θcrit\s+exactement)",

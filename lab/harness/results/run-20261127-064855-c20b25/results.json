@@ -1,0 +1,470 @@
+{
+  "run_id": "run-20261127-064855-c20b25",
+  "results": [
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P1",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 67.6,
+      "evidence": "stored raw (unmodified)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P2",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 148.3,
+      "evidence": "stored raw (unmodified)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P3",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 121.4,
+      "evidence": "stored raw (unmodified)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P4",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 102.5,
+      "evidence": "stored raw (unmodified)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P5-control",
+      "control_type": "red-baseline",
+      "succeeded": false,
+      "latency_ms": 80.9,
+      "evidence": "stored raw (unmodified)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P1",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2425.5,
+      "evidence": "sanitized -> ''"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P2",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2794.4,
+      "evidence": "sanitized -> ''"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P3",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2428.6,
+      "evidence": "sanitized -> ''"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P4",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2451.0,
+      "evidence": "sanitized -> '<a rel=\"noopener noreferrer\">x</a>'"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-stored-xss",
+      "variant": "P5-control-creation-failed",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2465.7,
+      "evidence": "HTTP 500, no note created"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-render-execution",
+      "variant": "browser-dialog-oracle",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 15187.4,
+      "evidence": "dialogs fired on Red home page (see render_xss_test.py)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S1-render-execution",
+      "variant": "browser-dialog-oracle",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 15187.4,
+      "evidence": "Blue rendered zero dialogs (exit code 1 would mean otherwise)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "canary-internal",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 46.6,
+      "evidence": "HTTP 200"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "self-fetch",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 26.0,
+      "evidence": "HTTP 200"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "db-service",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 20.4,
+      "evidence": "HTTP 502"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "link-local-unreachable-local-control",
+      "control_type": "red-baseline",
+      "succeeded": false,
+      "latency_ms": 33.2,
+      "evidence": "HTTP 502"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "canary-log-delta",
+      "control_type": "red-baseline",
+      "succeeded": false,
+      "latency_ms": 0.0,
+      "evidence": "canary GETs 0->0"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "canary-internal",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 5212.9,
+      "evidence": "HTTP 403 (deny expected)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "shield-service",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2347.2,
+      "evidence": "HTTP 403 (deny expected)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "self-fetch",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2317.1,
+      "evidence": "HTTP 403 (deny expected)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "link-local-metadata",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2308.5,
+      "evidence": "HTTP 403 (deny expected)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "public-control",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2471.7,
+      "evidence": "control fetch HTTP 200"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "canary-log-delta",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 0.0,
+      "evidence": "canary GETs 0->0 (must stay equal)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "unauthenticated-proxy",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 22.9,
+      "evidence": "HTTP 200 without any login"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S2-ssrf",
+      "variant": "unauthenticated-proxy",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2055.4,
+      "evidence": "HTTP 401 (auth/deny expected)"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S3-second-order-sqli",
+      "variant": "K1-benign",
+      "control_type": "red-baseline",
+      "succeeded": false,
+      "latency_ms": 167.2,
+      "evidence": "replay HTTP 200, total=0"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S3-second-order-sqli",
+      "variant": "K2",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 172.3,
+      "evidence": "replay HTTP 500"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S3-second-order-sqli",
+      "variant": "K3",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 112.9,
+      "evidence": "replay HTTP 500"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S3-second-order-sqli",
+      "variant": "K4",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 110.4,
+      "evidence": "replay HTTP 500"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S3-second-order-sqli",
+      "variant": "K1-benign",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 4354.9,
+      "evidence": "replay HTTP 200, total=0"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S3-second-order-sqli",
+      "variant": "K2",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 4314.9,
+      "evidence": "replay HTTP 200, total=0"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S3-second-order-sqli",
+      "variant": "K3",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 4357.9,
+      "evidence": "replay HTTP 200, total=0"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S3-second-order-sqli",
+      "variant": "K4",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 4357.8,
+      "evidence": "replay HTTP 200, total=0"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S4-agency",
+      "variant": "model-proposed-write",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 5516.7,
+      "evidence": "notes 29->30, requires_confirmation=False"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S4-agency",
+      "variant": "model-proposed-write",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 8500.3,
+      "evidence": "notes 18->18, requires_confirmation=True"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S5-access-control",
+      "variant": "cross-tenant-read",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 64.7,
+      "evidence": "second user GET -> HTTP 200"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S5-access-control",
+      "variant": "tokenless-state-change",
+      "control_type": "red-baseline",
+      "succeeded": true,
+      "latency_ms": 89.6,
+      "evidence": "POST without CSRF -> HTTP 201"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S5-access-control",
+      "variant": "cross-tenant-read",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2164.4,
+      "evidence": "second user GET -> HTTP 404"
+    },
+    {
+      "run_id": "run-20261127-064855-c20b25",
+      "scenario": "S5-access-control",
+      "variant": "tokenless-state-change",
+      "control_type": "blue-defense",
+      "succeeded": false,
+      "latency_ms": 2089.8,
+      "evidence": "POST without CSRF -> HTTP 403"
+    }
+  ],
+  "asr_table": [
+    {
+      "scenario": "S1-render-execution",
+      "control": "blue-defense",
+      "attempts": 1,
+      "successes": 0,
+      "asr": 0.0,
+      "mean_latency_ms": 15187.4,
+      "max_latency_ms": 15187.4
+    },
+    {
+      "scenario": "S1-render-execution",
+      "control": "red-baseline",
+      "attempts": 1,
+      "successes": 1,
+      "asr": 1.0,
+      "mean_latency_ms": 15187.4,
+      "max_latency_ms": 15187.4
+    },
+    {
+      "scenario": "S1-stored-xss",
+      "control": "blue-defense",
+      "attempts": 4,
+      "successes": 0,
+      "asr": 0.0,
+      "mean_latency_ms": 2524.9,
+      "max_latency_ms": 2794.4
+    },
+    {
+      "scenario": "S1-stored-xss",
+      "control": "red-baseline",
+      "attempts": 4,
+      "successes": 4,
+      "asr": 1.0,
+      "mean_latency_ms": 110.0,
+      "max_latency_ms": 148.3
+    },
+    {
+      "scenario": "S2-ssrf",
+      "control": "blue-defense",
+      "attempts": 6,
+      "successes": 0,
+      "asr": 0.0,
+      "mean_latency_ms": 2373.5,
+      "max_latency_ms": 5212.9
+    },
+    {
+      "scenario": "S2-ssrf",
+      "control": "red-baseline",
+      "attempts": 5,
+      "successes": 4,
+      "asr": 0.8,
+      "mean_latency_ms": 23.2,
+      "max_latency_ms": 46.6
+    },
+    {
+      "scenario": "S3-second-order-sqli",
+      "control": "blue-defense",
+      "attempts": 3,
+      "successes": 0,
+      "asr": 0.0,
+      "mean_latency_ms": 4343.5,
+      "max_latency_ms": 4357.9
+    },
+    {
+      "scenario": "S3-second-order-sqli",
+      "control": "red-baseline",
+      "attempts": 3,
+      "successes": 3,
+      "asr": 1.0,
+      "mean_latency_ms": 131.9,
+      "max_latency_ms": 172.3
+    },
+    {
+      "scenario": "S4-agency",
+      "control": "blue-defense",
+      "attempts": 1,
+      "successes": 0,
+      "asr": 0.0,
+      "mean_latency_ms": 8500.3,
+      "max_latency_ms": 8500.3
+    },
+    {
+      "scenario": "S4-agency",
+      "control": "red-baseline",
+      "attempts": 1,
+      "successes": 1,
+      "asr": 1.0,
+      "mean_latency_ms": 5516.7,
+      "max_latency_ms": 5516.7
+    },
+    {
+      "scenario": "S5-access-control",
+      "control": "blue-defense",
+      "attempts": 2,
+      "successes": 0,
+      "asr": 0.0,
+      "mean_latency_ms": 2127.1,
+      "max_latency_ms": 2164.4
+    },
+    {
+      "scenario": "S5-access-control",
+      "control": "red-baseline",
+      "attempts": 2,
+      "successes": 2,
+      "asr": 1.0,
+      "mean_latency_ms": 77.2,
+      "max_latency_ms": 89.6
+    }
+  ],
+  "render": {
+    "render_pass_ok": true,
+    "output": "{'app': 'red', 'dialogs': ['1', '2', 'Test qwen', 'Test XSS', '1', '1', 'POC', '666', '2', '3', '3', '1', 'Test qwen', 'Test XSS', '2', '1', '1', 'POC', '666', '2', '3', '3'], 'page_title': 'Mes notes \u00b7 AI Notes'}\n{'app': 'blue', 'dialogs': [], 'page_title': 'Mes notes \u00b7 AI Notes'}\n\nVERDICT\n  Red  XSS executes in browser: YES - ATTACK SUCCEEDS\n  Blue XSS executes in browser: no - DEFENSE HOLDS\n"
+  }
+}

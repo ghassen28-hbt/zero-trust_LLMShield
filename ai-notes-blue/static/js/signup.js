@@ -18,7 +18,7 @@ signupForm.addEventListener("submit", async (event) => {
     }
     const submit = signupForm.querySelector("button[type='submit']");
     submit.disabled = true;
-    submit.textContent = "Création du compte…";
+    submit.textContent = "Creating account…";
     try {
         const response = await fetch("/api/auth/signup", {
             method: "POST",
@@ -31,13 +31,13 @@ signupForm.addEventListener("submit", async (event) => {
             }),
         });
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload.detail || "Impossible de créer le compte.");
+        if (!response.ok) throw new Error(payload.detail || "Could not create the account.");
         window.location.assign("/");
     } catch (exception) {
-        signupError.textContent = exception instanceof Error ? exception.message : "Impossible de créer le compte.";
+        signupError.textContent = exception instanceof Error ? exception.message : "Could not create the account.";
         signupError.hidden = false;
     } finally {
         submit.disabled = false;
-        submit.innerHTML = 'Créer mon compte <span aria-hidden="true">→</span>';
+        submit.innerHTML = 'Create my account <span aria-hidden="true">→</span>';
     }
 });

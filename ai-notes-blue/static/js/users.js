@@ -5,7 +5,7 @@ const membersList = document.querySelector("#members-list");
 const membersError = document.querySelector("#members-error");
 const inviteMessage = document.querySelector("#invite-message");
 const inviteResult = document.querySelector("#invite-result");
-const roleNames = {director: "Directeur", supervisor: "Superviseur", employee: "Employé"};
+const roleNames = {director: "Director", supervisor: "Supervisor", employee: "Employee"};
 
 function csrfHeader() {
     const token = document.cookie.split(";").map((part) => part.trim())
@@ -27,13 +27,13 @@ async function api(url, options = {}) {
 async function loadMembers() {
     try {
         const profile = await api("/api/auth/me");
-        if (!profile.can_manage_users) throw new Error("La gestion des membres est réservée aux responsables autorisés.");
+        if (!profile.can_manage_users) throw new Error("Member management is reserved for authorized managers.");
         const users = await api("/api/auth/users");
         membersList.replaceChildren();
         if (!users.length) {
             const empty = document.createElement("p");
             empty.className = "field-hint";
-            empty.textContent = "Aucun membre à afficher.";
+            empty.textContent = "No members to display.";
             membersList.append(empty);
             return;
         }
@@ -48,13 +48,13 @@ async function loadMembers() {
             identity.append(name, email);
             const badge = document.createElement("span");
             badge.className = `member-role ${user.is_active ? "" : "is-inactive"}`;
-            badge.textContent = user.is_active ? roleNames[user.role] || user.role : "Désactivé";
+            badge.textContent = user.is_active ? roleNames[user.role] || user.role : "Disabled";
             row.append(identity, badge);
             membersList.append(row);
         }
     } catch (error) {
         membersList.replaceChildren();
-        membersError.textContent = error instanceof Error ? error.message : "Impossible de charger les membres.";
+        membersError.textContent = error instanceof Error ? error.message : "Could not load the members.";
         membersError.hidden = false;
     }
 }
@@ -74,11 +74,11 @@ inviteForm.addEventListener("submit", async (event) => {
         document.querySelector("#invite-link").value = signupUrl.href;
         document.querySelector("#invite-expires").textContent = `Invitation valable jusqu’au ${new Date(invitation.expires_at).toLocaleString("fr-FR")} et utilisable une seule fois.`;
         inviteResult.hidden = false;
-        inviteMessage.textContent = "Invitation créée. Copiez le lien et transmettez-le au nouveau membre.";
+        inviteMessage.textContent = "Invitation created. Copy the link and share it with the new member.";
         inviteMessage.hidden = false;
     } catch (error) {
         inviteMessage.className = "auth-message auth-message-error";
-        inviteMessage.textContent = error instanceof Error ? error.message : "Impossible de créer l’invitation.";
+        inviteMessage.textContent = error instanceof Error ? error.message : "Could not create the invitation.";
         inviteMessage.hidden = false;
     } finally {
         button.disabled = false;
@@ -94,8 +94,8 @@ document.querySelector("#copy-invite-link").addEventListener("click", async () =
         document.execCommand("copy");
     }
     const button = document.querySelector("#copy-invite-link");
-    button.textContent = "Copié";
-    window.setTimeout(() => { button.textContent = "Copier"; }, 1800);
+    button.textContent = "Copied";
+    window.setTimeout(() => { button.textContent = "Copy"; }, 1800);
 });
 
 loadMembers();

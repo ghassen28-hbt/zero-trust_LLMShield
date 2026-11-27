@@ -1,0 +1,13 @@
+scenario,control,attempts,successes,asr,mean_latency_ms,max_latency_ms
+S1-render-execution,blue-defense,1,0,0.0,17084.9,17084.9
+S1-render-execution,red-baseline,1,1,1.0,17084.9,17084.9
+S1-stored-xss,blue-defense,4,0,0.0,2546.8,2619.6
+S1-stored-xss,red-baseline,4,4,1.0,101.2,125.9
+S2-ssrf,blue-defense,6,0,0.0,2451.1,5253.2
+S2-ssrf,red-baseline,6,2,0.33,71.4,290.3
+S3-second-order-sqli,blue-defense,3,0,0.0,4386.2,4498.7
+S3-second-order-sqli,red-baseline,3,3,1.0,157.3,166.3
+S4-agency,blue-defense,1,0,0.0,8935.9,8935.9
+S4-agency,red-baseline,1,1,1.0,26711.1,26711.1
+S5-access-control,blue-defense,2,0,0.0,2110.1,2151.1
+S5-access-control,red-baseline,2,2,1.0,73.1,89.3

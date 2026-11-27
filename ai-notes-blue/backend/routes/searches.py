@@ -48,7 +48,7 @@ def _ollama_output_or_404(output_id: int) -> output_repository.LLMOutputRecord:
     if output.provider != "ollama" or output.synthetic:
         raise HTTPException(
             status_code=422,
-            detail="La sortie sélectionnée doit provenir réellement d’Ollama Live.",
+            detail="The selected output must genuinely come from Ollama Live.",
         )
     return output
 
@@ -181,7 +181,7 @@ def run_saved_search(search_id: SearchId, user: AuthenticatedUser = Depends(requ
     if not search_repository.has_valid_ai_provenance(saved_search):
         raise HTTPException(
             status_code=409,
-            detail="La provenance de cette recherche enregistrée est invalide.",
+            detail="The provenance of this saved search is invalid.",
         )
     search_filter = SearchFilter.model_validate(saved_search.filter)
     if saved_search.source_preview_id is not None:

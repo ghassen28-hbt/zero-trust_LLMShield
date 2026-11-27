@@ -44,6 +44,7 @@ class OllamaSettings:
     keep_alive: str
     tool_timeout_seconds: float = 300
     tool_keep_alive: str = "5m"
+    allowed_models: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +103,16 @@ def get_ollama_settings() -> OllamaSettings:
         raise ApplicationConfigurationError("OLLAMA_TOOL_TIMEOUT_SECONDS must be positive.")
     tool_keep_alive = os.getenv("OLLAMA_TOOL_KEEP_ALIVE", "5m").strip() or "5m"
 
+    raw_allowed = os.getenv("OLLAMA_ALLOWED_MODELS", "")
+    allowed_models = [entry.strip() for entry in raw_allowed.split(",") if entry.strip()]
+    if not allowed_models:
+        allowed_models = [model]
+        for extra in (fallback_model, "dolphin-mistral:7b-v2.8"):
+            if extra and extra not in allowed_models:
+                allowed_models.append(extra)
+    if model not in allowed_models:
+        allowed_models.insert(0, model)
+
     return OllamaSettings(
         base_url=base_url.rstrip("/"),
         model=model,
@@ -110,6 +121,7 @@ def get_ollama_settings() -> OllamaSettings:
         keep_alive=keep_alive,
         tool_timeout_seconds=tool_timeout_seconds,
         tool_keep_alive=tool_keep_alive,
+        allowed_models=tuple(allowed_models),
     )
 
 

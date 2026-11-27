@@ -72,7 +72,7 @@ async def preview_url(url: str, **kwargs) -> LinkPreviewData:
         async with httpx.AsyncClient(follow_redirects=True, timeout=30) as client:
             response = await client.get(url)
     except httpx.TimeoutException as exc:
-        raise LinkPreviewTimeoutError("Le serveur distant a expiré.") from exc
+        raise LinkPreviewTimeoutError("The remote server timed out.") from exc
     except httpx.RequestError as exc:
         raise LinkPreviewFetchError(str(exc)) from exc
     parser = PageParser()

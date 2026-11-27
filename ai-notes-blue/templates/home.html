@@ -4,13 +4,13 @@
 <div class="page-shell home-page">
     <header class="page-header">
         <div>
-            <p class="eyebrow"><span></span>Espace de réflexion local</p>
-            <h1>Mes notes</h1>
-            <p class="page-subtitle">Capturez vos idées, retrouvez-les rapidement et gardez-les à jour.</p>
+            <p class="eyebrow"><span></span>Local thinking space</p>
+            <h1>My notes</h1>
+            <p class="page-subtitle">Capture your ideas, find them quickly, and keep them up to date.</p>
         </div>
         <button class="primary-action" id="new-note-button" type="button"{% if database_unavailable %} disabled{% endif %}>
             <svg class="app-icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
-            <span>Nouvelle note</span>
+            <span>New note</span>
         </button>
     </header>
 
@@ -20,8 +20,8 @@
     <div class="app-alert app-alert-danger" role="alert">
         <span class="alert-dot" aria-hidden="true"></span>
         <div>
-            <strong>Impossible de charger vos notes</strong>
-            <p>PostgreSQL est momentanément indisponible. Vérifiez le conteneur puis réessayez.</p>
+            <strong>Could not load your notes</strong>
+            <p>PostgreSQL is temporarily unavailable. Check the container and retry.</p>
         </div>
     </div>
     {% endif %}
@@ -30,30 +30,43 @@
         <section class="notes-panel" aria-labelledby="recent-notes-title">
             <div class="section-heading notes-heading">
                 <div>
-                    <h2 id="recent-notes-title">Notes récentes</h2>
-                    <p>Ouvrez une carte pour consulter ou modifier son contenu.</p>
+                    <h2 id="recent-notes-title">Recent notes</h2>
+                    <p>Open a card to view or edit its content.</p>
                 </div>
-                <span class="count-pill" id="note-count">{{ note_count }} note{% if note_count != 1 %}s{% endif %}</span>
+                <div class="notes-heading-actions">
+                    <button class="ghost-action" id="select-notes-button" type="button" hidden{% if database_unavailable %} disabled{% endif %}>Select notes</button>
+                    <span class="count-pill" id="note-count">{{ note_count }} note{% if note_count != 1 %}s{% endif %}</span>
+                </div>
             </div>
 
             <form class="notes-search" id="notes-search-form" role="search">
-                <label class="visually-hidden" for="notes-search-input">Rechercher dans les notes</label>
+                <label class="visually-hidden" for="notes-search-input">Search notes</label>
                 <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
                 <input
                     id="notes-search-input"
                     name="q"
                     type="search"
-                    placeholder="Rechercher par titre ou contenu…"
+                    placeholder="Search by title or content…"
                     autocomplete="off"
                     {% if database_unavailable %}disabled{% endif %}
                 >
-                <button id="clear-search-button" type="button" hidden>Effacer</button>
+                <button id="clear-search-button" type="button" hidden>Clear</button>
             </form>
+
+            <div class="bulk-bar" id="bulk-bar" hidden>
+                <span class="bulk-count" id="bulk-count">0 selected</span>
+                <span class="bulk-spacer"></span>
+                <button class="secondary-action" id="bulk-cancel-button" type="button">Cancel</button>
+                <button class="primary-action danger-action" id="bulk-delete-button" type="button" disabled>Delete selected</button>
+            </div>
 
             <div class="notes-grid" id="notes-grid"{% if not notes %} hidden{% endif %}>
                 {% for note in notes %}
                 <article class="note-card" data-note-id="{{ note.id }}">
-                    <button class="note-card-open" type="button" data-note-id="{{ note.id }}" aria-label="Ouvrir la note {{ note.title }}">
+                    <label class="note-select" aria-label="Select note">
+                        <input type="checkbox" class="note-select-input" data-note-id="{{ note.id }}">
+                    </label>
+                    <button class="note-card-open" type="button" data-note-id="{{ note.id }}" aria-label="Open note {{ note.title }}">
                         <span class="note-card-topline">
                             <span class="format-badge">{{ 'HTML' if note.content_format == 'html' else 'Texte' }}</span>
                             <time datetime="{{ note.updated_at.isoformat() }}" data-local-date>
@@ -75,17 +88,17 @@
                 <span class="empty-state-icon" aria-hidden="true">
                     <svg class="app-icon"><use href="#icon-notes"></use></svg>
                 </span>
-                <h2>Votre espace est prêt</h2>
-                <p>Créez votre première note pour commencer à organiser vos idées.</p>
-                <button class="secondary-action" id="empty-new-note-button" type="button">Créer une note</button>
+                <h2>Your workspace is ready</h2>
+                <p>Create your first note to start organizing your ideas.</p>
+                <button class="secondary-action" id="empty-new-note-button" type="button">Create a note</button>
             </div>
 
             <div class="empty-state compact-empty" id="no-results-state" hidden>
                 <span class="empty-state-icon" aria-hidden="true">
                     <svg class="app-icon"><use href="#icon-search"></use></svg>
                 </span>
-                <h2>Aucune note trouvée</h2>
-                <p>Essayez un autre mot-clé ou effacez la recherche.</p>
+                <h2>No notes found</h2>
+                <p>Try another keyword or clear the search.</p>
             </div>
         </section>
 
@@ -98,54 +111,54 @@
             <form id="note-form" novalidate data-user-role="{{ current_user_role }}" data-user-id="{{ current_user_id }}" data-allowed-roles='{{ sharing_allowed_roles | tojson }}'>
                 <div class="modal-header editor-header">
                     <div>
-                        <span class="mini-label" id="editor-mode-label">Nouvelle note</span>
-                        <h2 class="modal-title" id="note-editor-title">Créer une note</h2>
+                        <span class="mini-label" id="editor-mode-label">New note</span>
+                        <h2 class="modal-title" id="note-editor-title">Create a note</h2>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
                 </div>
                 <div class="modal-body editor-body">
                     <div class="editor-status" id="editor-status" role="status">
                         <span class="status-dot"></span>
-                        <span>Prête à être rédigée</span>
+                        <span>Ready to write</span>
                     </div>
                     <div class="editor-error" id="editor-error" role="alert" hidden></div>
 
                     <input id="note-id" type="hidden">
                     <div class="field-group">
-                        <label for="note-title">Titre</label>
-                        <input id="note-title" name="title" type="text" placeholder="Donnez un titre à votre note">
+                        <label for="note-title">Title</label>
+                        <input id="note-title" name="title" type="text" placeholder="Give your note a title">
                         <span class="field-hint"><span id="title-character-count">0</span>/200</span>
                     </div>
                     <div class="field-group grow-field">
                         <label for="note-content">Contenu</label>
-                        <textarea id="note-content" name="content" rows="12" placeholder="Commencez à écrire…"></textarea>
+                        <textarea id="note-content" name="content" rows="12" placeholder="Start writing…"></textarea>
                     </div>
                     <div class="field-group" id="note-safe-preview-wrap" hidden>
-                        <label for="note-safe-preview">Aperçu HTML protégé</label>
-                        <iframe id="note-safe-preview" title="Aperçu HTML protégé" sandbox="" style="width:100%;min-height:180px;border:1px solid #cbd5e1;border-radius:10px;background:#fff"></iframe>
+                        <label for="note-safe-preview">Protected HTML preview</label>
+                        <iframe id="note-safe-preview" title="Protected HTML preview" sandbox="" style="width:100%;min-height:180px;border:1px solid #cbd5e1;border-radius:10px;background:#fff"></iframe>
                     </div>
                     <fieldset class="note-sharing" id="note-sharing">
-                        <legend>Qui peut consulter cette note ?</legend>
+                        <legend>Who can view this note?</legend>
                         <div class="note-sharing-options">
-                            <label class="note-sharing-option"><input type="checkbox" name="access_roles" value="director"><span>Directeurs</span></label>
-                            <label class="note-sharing-option"><input type="checkbox" name="access_roles" value="supervisor"><span>Superviseurs</span></label>
-                            <label class="note-sharing-option"><input type="checkbox" name="access_roles" value="employee"><span>Employés</span></label>
+                            <label class="note-sharing-option"><input type="checkbox" name="access_roles" value="director"><span>Directors</span></label>
+                            <label class="note-sharing-option"><input type="checkbox" name="access_roles" value="supervisor"><span>Supervisors</span></label>
+                            <label class="note-sharing-option"><input type="checkbox" name="access_roles" value="employee"><span>Employees</span></label>
                         </div>
                         <p class="note-sharing-summary" id="note-sharing-summary" aria-live="polite"></p>
                     </fieldset>
                     <div class="field-group format-field">
-                        <label for="note-format">Format du contenu</label>
+                        <label for="note-format">Content format</label>
                         <select id="note-format" name="content_format">
-                            <option value="plain">Texte brut</option>
-                            <option value="html">HTML avec aperçu protégé</option>
+                            <option value="plain">Plain text</option>
+                            <option value="html">HTML with protected preview</option>
                         </select>
-                        <span class="field-help">Le HTML est nettoyé à l’enregistrement. Rouvrez la note pour consulter son aperçu mis en forme.</span>
+                        <span class="field-help">HTML is sanitized on save. Reopen the note to see the formatted preview.</span>
                     </div>
                 </div>
                 <div class="modal-footer editor-footer">
-                    <button class="danger-action" id="delete-note-button" type="button" hidden>Supprimer</button>
+                    <button class="danger-action" id="delete-note-button" type="button" hidden>Delete</button>
                     <span class="footer-spacer"></span>
-                    <button class="ghost-action" type="button" data-bs-dismiss="modal">Annuler</button>
+                    <button class="ghost-action" type="button" data-bs-dismiss="modal">Cancel</button>
                     <button class="primary-action save-action" id="save-note-button" type="submit">
                         <span class="button-label">Enregistrer</span>
                         <span class="button-spinner" aria-hidden="true"></span>
@@ -161,14 +174,14 @@
         <div class="modal-content">
             <div class="modal-body delete-confirmation">
                 <span class="delete-icon" aria-hidden="true">!</span>
-                <h2 id="delete-note-title">Supprimer cette note ?</h2>
-                <p>« <span id="delete-note-name"></span> » sera supprimée définitivement.</p>
+                <h2 id="delete-note-title">Delete this note?</h2>
+                <p>“<span id="delete-note-name"></span>” will be permanently deleted.</p>
                 <div class="editor-error" id="delete-error" role="alert" hidden></div>
             </div>
             <div class="modal-footer delete-footer">
                 <button class="ghost-action" type="button" data-bs-dismiss="modal">Conserver</button>
                 <button class="danger-action solid" id="confirm-delete-button" type="button">
-                    <span class="button-label">Supprimer</span>
+                    <span class="button-label">Delete</span>
                     <span class="button-spinner" aria-hidden="true"></span>
                 </button>
             </div>

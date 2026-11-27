@@ -12,6 +12,29 @@ Use the two browser hosts exactly as shown: cookies are not isolated by TCP port
 
 ## Start
 
+**Everyday use — from the repository root:**
+
+```powershell
+.\start.ps1     # starts Docker (if needed), Ollama (if needed), both apps, and opens the browser tabs
+.\stop.ps1      # stops both apps; databases and volumes are preserved
+```
+
+Double-click `start.cmd` / `stop.cmd` for the same without a terminal. Options:
+`.\start.ps1 -Mode red|blue` (one app only), `.\start.ps1 -NoBrowser` (no tabs).
+
+**Granular control (`control.ps1`):**
+
+```powershell
+.\control.ps1 start              # boot both (Blue with the Shield dashboard, Red lab)
+.\control.ps1 start -Mode blue   # only the hardened app
+.\control.ps1 start -Mode red    # only the vulnerable lab
+.\control.ps1 restart -Mode red  # stop + start
+.\control.ps1 status             # containers, health, URLs, credential locations
+.\control.ps1 stop               # stop containers; volumes are preserved
+```
+
+Manual steps, equivalent to the launcher:
+
 1. Run `python llmshield/init_secrets.py` and `python ai-notes-blue/scripts/init_secrets.py` from this directory. Existing credentials are preserved.
 2. In `ai-notes-blue/`, run `docker compose -f docker-compose.yml -f compose.dashboard.yml up --build -d`. Omit the second file when no local Shield admin port is needed.
 3. Initialize the first director interactively with `docker compose exec app python -m backend.bootstrap_admin`. Choose the organization, identity and password locally. Existing unowned notes are assigned to this director.

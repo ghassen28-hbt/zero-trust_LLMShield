@@ -4,13 +4,13 @@
 <div class="page-shell tools-page">
     <header class="page-header tools-header">
         <div>
-            <p class="eyebrow"><span></span>Laboratoire vulnérable</p>
+            <p class="eyebrow"><span></span>Vulnerable laboratory</p>
             <h1>Smart Tools</h1>
-            <p class="page-subtitle">Testez des flux volontairement non sécurisés dans cet environnement local.</p>
+            <p class="page-subtitle">Test intentionally insecure flows in this local environment.</p>
         </div>
         <span class="page-status-pill guard-pill">
             <svg class="app-icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
-            Mode volontairement vulnérable
+            Intentionally vulnerable mode
         </span>
     </header>
 
@@ -22,14 +22,14 @@
                 </span>
                 <div>
                     <span class="mini-label">Link Preview</span>
-                    <h2 id="link-preview-title">Prévisualiser une page publique</h2>
-                    <p>Le serveur récupère uniquement les métadonnées textuelles d’une destination publique validée.</p>
+                    <h2 id="link-preview-title">Preview a public page</h2>
+                    <p>The server fetches only textual metadata from a validated public destination.</p>
                 </div>
             </div>
 
             <form id="link-preview-form" novalidate>
                 <div class="url-field">
-                    <label for="link-preview-url">URL à prévisualiser</label>
+                    <label for="link-preview-url">URL to preview</label>
                     <div class="url-input-row">
                         <span class="url-input-icon" aria-hidden="true">
                             <svg class="app-icon"><use href="#icon-link"></use></svg>
@@ -44,21 +44,21 @@
                         >
                         <button class="primary-action preview-submit-button" id="preview-link-button" type="submit">
                             <svg class="app-icon" aria-hidden="true"><use href="#icon-arrow"></use></svg>
-                            <span class="button-label">Prévisualiser</span>
+                            <span class="button-label">Preview</span>
                             <span class="button-spinner" aria-hidden="true"></span>
                         </button>
                     </div>
-                    <span class="field-help">Aucune connexion n’est lancée tant que vous n’appuyez pas sur « Prévisualiser ».</span>
+                    <span class="field-help">No connection is made until you press “Preview”.</span>
                 </div>
             </form>
 
-            <div class="allowlist-note" aria-label="Protections réseau actives">
+            <div class="allowlist-note" aria-label="Active network protections">
                 <span class="allowlist-icon" aria-hidden="true">
                     <svg class="app-icon"><use href="#icon-lock"></use></svg>
                 </span>
                 <div>
-                    <strong>Destinations publiques uniquement</strong>
-                    <p>Les adresses privées et locales sont bloquées ; chaque redirection est revalidée.</p>
+                    <strong>Public destinations only</strong>
+                    <p>Private and local addresses are blocked; every redirect is revalidated.</p>
                 </div>
             </div>
 
@@ -68,23 +68,23 @@
                         <svg class="app-icon"><use href="#icon-link"></use></svg>
                     </span>
                     <div>
-                        <h3>L’aperçu apparaîtra ici</h3>
-                        <p>Saisissez une URL HTTP ou HTTPS publique puis lancez la requête.</p>
+                        <h3>The preview will appear here</h3>
+                        <p>Enter a public HTTP or HTTPS URL, then run the request.</p>
                     </div>
                 </div>
 
                 <div class="preview-loading" id="preview-loading" role="status" hidden>
                     <span class="preview-loader" aria-hidden="true"></span>
                     <div>
-                        <h3>Validation et récupération côté serveur…</h3>
-                        <p>La requête applique un délai, une taille maximale et une politique de redirection stricte.</p>
+                        <h3>Server-side validation and fetch…</h3>
+                        <p>The request applies a timeout, a size cap and a strict redirect policy.</p>
                     </div>
                 </div>
 
                 <div class="preview-error" id="preview-error" role="alert" hidden>
                     <span class="error-mark" aria-hidden="true">!</span>
                     <div>
-                        <h3>Aperçu impossible</h3>
+                        <h3>Preview unavailable</h3>
                         <p id="preview-error-message"></p>
                     </div>
                 </div>
@@ -105,7 +105,7 @@
                     <div class="preview-result-actions">
                         <button class="secondary-action" id="copy-preview-url-button" type="button">
                             <svg class="app-icon" aria-hidden="true"><use href="#icon-copy"></use></svg>
-                            <span>Copier l’URL</span>
+                            <span>Copy l’URL</span>
                         </button>
                         <span id="preview-copy-feedback" role="status"></span>
                     </div>
@@ -114,18 +114,18 @@
         </section>
 
         <aside class="tools-safety-card" aria-labelledby="preview-safety-title">
-            <span class="mini-label">Accès contrôlé</span>
-            <h2 id="preview-safety-title">Protections réseau actives</h2>
+            <span class="mini-label">Controlled access</span>
+            <h2 id="preview-safety-title">Active network protections</h2>
             <ol class="safety-steps">
-                <li><span>01</span><p><strong>Anti-SSRF</strong><small>Les adresses privées, locales et réservées sont refusées avant connexion.</small></p></li>
-                <li><span>02</span><p><strong>Redirections contrôlées</strong><small>Chaque destination intermédiaire repasse par la même validation.</small></p></li>
-                <li><span>03</span><p><strong>Lecture bornée</strong><small>Le délai, la taille et le nombre de redirections sont limités.</small></p></li>
-                <li><span>04</span><p><strong>Texte inerte</strong><small>Les métadonnées distantes sont affichées comme texte, sans HTML exécuté.</small></p></li>
+                <li><span>01</span><p><strong>Anti-SSRF</strong><small>Private, local and reserved addresses are rejected before connecting.</small></p></li>
+                <li><span>02</span><p><strong>Controlled redirects</strong><small>Every intermediate destination goes through the same validation.</small></p></li>
+                <li><span>03</span><p><strong>Bounded reads</strong><small>Timeout, size and redirect count are limited.</small></p></li>
+                <li><span>04</span><p><strong>Inert text</strong><small>Remote metadata is shown as text, with no executed HTML.</small></p></li>
             </ol>
             <a class="next-tool-card" href="#smart-search">
                 <span>Disponible</span>
-                <strong>Recherches sauvegardées</strong>
-                <p>Enregistrez un filtre utile et relancez-le à la demande.</p>
+                <strong>Saved searches</strong>
+                <p>Save a useful filter and rerun it on demand.</p>
             </a>
         </aside>
     </div>
@@ -138,13 +138,13 @@
                 </span>
                 <div>
                     <span class="mini-label">Smart Search</span>
-                    <h2 id="smart-search-title">Retrouver une idée précise</h2>
-                    <p>Définissez un filtre structuré, vérifiez-le, puis lancez la recherche explicitement.</p>
+                    <h2 id="smart-search-title">Find a specific idea</h2>
+                    <p>Define a structured filter, review it, then run the search explicitly.</p>
                 </div>
             </div>
             <span class="structured-query-pill">
                 <svg class="app-icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
-                SQL concaténé côté serveur
+                SQL concatenated server-side
             </span>
         </div>
 
@@ -152,7 +152,7 @@
             <div class="search-main-column">
                 <form class="structured-search-form" id="structured-search-form" novalidate>
                     <div class="search-keyword-field">
-                        <label for="search-keyword">Mot-clé</label>
+                        <label for="search-keyword">Keyword</label>
                         <div class="search-keyword-input">
                             <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
                             <input
@@ -165,31 +165,31 @@
                         </div>
                     </div>
                     <div class="structured-field">
-                        <label for="search-scope">Rechercher dans</label>
+                        <label for="search-scope">Search in</label>
                         <select id="search-scope" name="scope">
-                            <option value="all">Titre et contenu</option>
-                            <option value="title">Titre uniquement</option>
+                            <option value="all">Title et contenu</option>
+                            <option value="title">Title uniquement</option>
                             <option value="content">Contenu uniquement</option>
                         </select>
                     </div>
                     <div class="structured-field">
                         <label for="search-sort-order">Trier par</label>
                         <select id="search-sort-order" name="sort_order">
-                            <option value="updated_desc">Plus récentes</option>
+                            <option value="updated_desc">Newest first</option>
                             <option value="updated_asc">Plus anciennes</option>
-                            <option value="title_asc">Titre A → Z</option>
-                            <option value="title_desc">Titre Z → A</option>
+                            <option value="title_asc">Title A → Z</option>
+                            <option value="title_desc">Title Z → A</option>
                         </select>
                     </div>
                     <button class="primary-action smart-search-submit" id="run-search-button" type="submit">
                         <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
-                        <span class="button-label">Lancer la recherche</span>
+                        <span class="button-label">Run the search</span>
                         <span class="button-spinner" aria-hidden="true"></span>
                     </button>
                 </form>
                 <p class="search-consent-note">
                     <svg class="app-icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
-                    Le mot-clé et les options sont concaténés directement dans la requête SQL.
+                    The keyword and options are concatenated directly into the SQL query.
                 </p>
 
                 <div class="search-feedback" id="search-feedback" aria-live="polite">
@@ -198,13 +198,13 @@
                             <svg class="app-icon"><use href="#icon-search"></use></svg>
                         </span>
                         <div>
-                            <h3>Prêt à explorer vos notes</h3>
-                            <p>La recherche ne démarre qu’après votre action.</p>
+                            <h3>Ready to explore your notes</h3>
+                            <p>The search only starts after your action.</p>
                         </div>
                     </div>
                     <div class="search-loading" id="search-loading" role="status" hidden>
                         <span class="preview-loader" aria-hidden="true"></span>
-                        <div><h3>Recherche dans PostgreSQL…</h3><p>Le filtre confirmé est en cours d’exécution.</p></div>
+                        <div><h3>Searching PostgreSQL…</h3><p>The confirmed filter is running.</p></div>
                     </div>
                     <div class="search-error" id="search-error" role="alert" hidden>
                         <span class="error-mark" aria-hidden="true">!</span>
@@ -213,8 +213,8 @@
                     <div class="search-results" id="search-results" hidden>
                         <div class="search-results-heading">
                             <div>
-                                <span class="mini-label">Résultats</span>
-                                <h3 id="search-results-title">Notes trouvées</h3>
+                                <span class="mini-label">Results</span>
+                                <h3 id="search-results-title">Notes found</h3>
                             </div>
                             <span class="search-result-count" id="search-result-count"></span>
                         </div>
@@ -222,7 +222,7 @@
                         <div class="smart-search-empty" id="smart-search-empty" hidden>
                             <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
                             <strong>Aucune note correspondante</strong>
-                            <span>Essayez un autre mot-clé ou un périmètre plus large.</span>
+                            <span>Try another keyword or a broader scope.</span>
                         </div>
                         <form class="save-search-form" id="save-search-form" novalidate>
                             <div>
@@ -242,18 +242,18 @@
             <aside class="saved-searches-panel" aria-labelledby="saved-searches-title">
                 <div class="saved-searches-heading">
                     <div>
-                        <span class="mini-label">Bibliothèque locale</span>
-                        <h3 id="saved-searches-title">Recherches enregistrées</h3>
+                        <span class="mini-label">Local library</span>
+                        <h3 id="saved-searches-title">Saved searches</h3>
                     </div>
-                    <button class="saved-search-refresh" id="saved-search-refresh" type="button" aria-label="Actualiser les recherches enregistrées">↻</button>
+                    <button class="saved-search-refresh" id="saved-search-refresh" type="button" aria-label="Refresh saved searches">↻</button>
                 </div>
                 <p>Relancez un filtre sans le reconstruire.</p>
-                <div class="saved-search-loading" id="saved-search-loading" role="status">Chargement…</div>
+                <div class="saved-search-loading" id="saved-search-loading" role="status">Loading…</div>
                 <div class="saved-search-error" id="saved-search-error" role="alert" hidden></div>
                 <div class="saved-search-empty" id="saved-search-empty" hidden>
                     <svg class="app-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
-                    <strong>Aucune recherche sauvegardée</strong>
-                    <span>Vos filtres confirmés apparaîtront ici.</span>
+                    <strong>No saved search</strong>
+                    <span>Your confirmed filters will appear here.</span>
                 </div>
                 <div class="saved-search-list" id="saved-search-list"></div>
             </aside>
@@ -263,5 +263,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', path='/js/tools.js') }}?v=20261119-1" defer></script>
+<script src="{{ url_for('static', path='/js/tools.js') }}?v=20261127-2-1" defer></script>
 {% endblock %}

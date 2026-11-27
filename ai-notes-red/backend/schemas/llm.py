@@ -13,6 +13,7 @@ class LLMGenerationOptions(BaseModel):
     temperature: float | None = None
     num_predict: int | None = None
     output_id: int | None = None
+    model: str | None = None
 
 
 class LLMGenerateRequest(BaseModel):

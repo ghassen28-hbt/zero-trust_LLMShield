@@ -71,7 +71,7 @@ def get_session_material(request: Request) -> tuple[AuthenticatedUser, str] | No
 def require_user(request: Request) -> AuthenticatedUser:
     material = get_session_material(request)
     if material is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentification requise.")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
     return material[0]
 
 
@@ -89,7 +89,7 @@ def verify_csrf(request: Request) -> None:
         or not hmac.compare_digest(csrf_cookie, csrf_header)
         or not hmac.compare_digest(digest(csrf_cookie), material[1])
     ):
-        raise HTTPException(status_code=403, detail="Jeton CSRF invalide.")
+        raise HTTPException(status_code=403, detail="Invalid CSRF token.")
 
 
 def new_session(user_id: int) -> tuple[str, str, datetime]:

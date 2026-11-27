@@ -34,7 +34,7 @@ Guard endpoints accept `{"value":"untrusted input","run_id":"optional"}` with `A
 - `GET /api/v1/decisions` and `/{id}`: audit-token protected.
 - `GET /health`, `GET /ready`: service and configuration readiness.
 
-Decisions contain ID, timestamp, guard, status, reason, rule, input SHA-256, latency and sanitized output where relevant. Audit excludes raw input/output. Correlation IDs are returned in headers and recorded. The source application is operator-configured with LLMSHIELD_SOURCE_APP, rather than trusted from a request header. Policy denials return a structured DENY decision (HTTP 200); invalid requests return 422, authentication failures 401, oversized bodies 413, unavailable service 503.
+Decisions contain ID, timestamp, guard, status, reason, rule, input SHA-256, latency and sanitized output where relevant. For operator triage the audit also keeps a bounded, whitespace-collapsed **input preview** (first `LLMSHIELD_AUDIT_PREVIEW_CHARS` characters, default 96; set `0` to restore fully payload-free audits). Full raw payloads are never stored. Correlation IDs are returned in headers and recorded. The source application is operator-configured with LLMSHIELD_SOURCE_APP, rather than trusted from a request header. Policy denials return a structured DENY decision (HTTP 200); invalid requests return 422, authentication failures 401, oversized bodies 413, unavailable service 503.
 
 ## Policy and package
 

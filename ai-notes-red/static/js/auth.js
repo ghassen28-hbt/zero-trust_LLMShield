@@ -17,11 +17,11 @@ form.addEventListener("submit", async (event) => {
         });
         const payload = await response.json();
         if (!response.ok) {
-            throw new Error(payload.detail || "Connexion impossible.");
+            throw new Error(payload.detail || "Sign in impossible.");
         }
         window.location.assign("/");
     } catch (exception) {
-        error.textContent = exception instanceof Error ? exception.message : "Connexion impossible.";
+        error.textContent = exception instanceof Error ? exception.message : "Sign in impossible.";
         error.hidden = false;
     }
 });

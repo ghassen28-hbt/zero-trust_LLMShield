@@ -124,11 +124,11 @@ def create_saved_search_from_preview(
             raise SearchPreviewNotFoundError("AI search preview not found.")
         if preview_row[4] is not None:
             raise SearchPreviewConsumedError(
-                "Cette prévisualisation a déjà été enregistrée."
+                "This preview has already been saved."
             )
         if bool(preview_row[5]):
             raise SearchPreviewExpiredError(
-                "Cette prévisualisation a expiré. Générez un nouveau filtre."
+                "This preview has expired. Generate a new filter."
             )
 
         raw_filter = preview_row[2]
@@ -141,7 +141,7 @@ def create_saved_search_from_preview(
             or filter_sha256(filter_data) != stored_filter_digest
         ):
             raise SearchPreviewIntegrityError(
-                "La provenance du filtre ne peut pas être vérifiée."
+                "The filter provenance could not be verified."
             )
 
         from backend.services.llmshield_client import guard

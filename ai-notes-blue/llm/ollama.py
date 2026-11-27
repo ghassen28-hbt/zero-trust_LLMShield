@@ -83,17 +83,27 @@ class OllamaProvider:
             raise ValueError("Prompt must not be blank.")
 
         generation_options: dict[str, JSONValue] = {}
-        for option_name in ("temperature", "num_predict"):
+        for option_name in ("temperature", "num_predict", "model"):
             if option_name in (options or {}):
                 generation_options[option_name] = (options or {})[option_name]
         json_mode = (options or {}).get("format") == "json"
 
-        models = [self.settings.model]
-        if (
-            self.settings.fallback_model
-            and self.settings.fallback_model != self.settings.model
-        ):
-            models.append(self.settings.fallback_model)
+        requested_model = generation_options.get("model")
+        if requested_model is not None:
+            if not isinstance(requested_model, str) or not requested_model:
+                raise ValueError("Model selection must be a non-empty string.")
+            if requested_model not in self.settings.allowed_models:
+                raise OllamaModelNotFoundError(
+                    f"Ollama model is not allowed: {requested_model}."
+                )
+            models = [requested_model]
+        else:
+            models = [self.settings.model]
+            if (
+                self.settings.fallback_model
+                and self.settings.fallback_model != self.settings.model
+            ):
+                models.append(self.settings.fallback_model)
 
         started_at = perf_counter()
         missing_models: list[str] = []
@@ -112,8 +122,12 @@ class OllamaProvider:
                 }
                 if json_mode:
                     payload["format"] = "json"
-                if generation_options:
-                    payload["options"] = generation_options
+                request_options = {
+                    key: value for key, value in generation_options.items()
+                    if key != "model"
+                }
+                if request_options:
+                    payload["options"] = request_options
 
                 try:
                     response = await client.post("/api/generate", json=payload)
@@ -162,7 +176,7 @@ class OllamaProvider:
 
                 parameters: dict[str, JSONValue] = {
                     **generation_options,
-                    "requested_model": self.settings.model,
+                    "requested_model": requested_model or self.settings.model,
                     "fallback_used": model_index > 0,
                     "keep_alive": self.settings.keep_alive,
                 }

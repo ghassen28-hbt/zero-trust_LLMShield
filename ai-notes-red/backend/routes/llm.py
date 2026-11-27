@@ -5,6 +5,7 @@ import hashlib
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from backend.auth import AuthenticatedUser, require_user
+from backend.config import get_ollama_settings
 from backend.db import llm_outputs as output_repository
 from backend.schemas.llm import LLMGenerateRequest, LLMOutputArchive, LLMOutputRead
 from llm.contracts import LLMOutput, LLMProvider
@@ -52,6 +53,18 @@ def _archive_generated_ollama_output(
     )
 
 
+@router.get(
+    "/models",
+    summary="List operator-approved Ollama models for generation and the assistant",
+)
+def list_available_models(user: AuthenticatedUser = Depends(require_user)) -> dict[str, object]:
+    settings = get_ollama_settings()
+    models = list(settings.allowed_models) or [settings.model]
+    if settings.model not in models:
+        models.insert(0, settings.model)
+    return {"default": settings.model, "models": models}
+
+
 @router.post(
     "/generate",
     response_model=LLMOutputRead,
@@ -62,6 +75,10 @@ async def generate_text(payload: LLMGenerateRequest, user: AuthenticatedUser = D
 
     provider = providers[payload.source]
     options = payload.options.model_dump(exclude_none=True)
+    if payload.source == "ollama" and payload.options.model:
+        ollama_settings = get_ollama_settings()
+        if payload.options.model not in ollama_settings.allowed_models:
+            raise HTTPException(422, "This model is not allowed by the configuration.")
     try:
         output = await provider.generate(payload.prompt, options)
     except UnknownMockScenarioError as exc:
@@ -93,7 +110,7 @@ def archive_output(payload: LLMOutputArchive, user: AuthenticatedUser = Depends(
         raise HTTPException(
             status_code=409,
             detail=(
-                "Les sorties Ollama sont enregistrées automatiquement par le serveur."
+                "Ollama outputs are archived automatically by the server."
             ),
         )
     server_sha256 = hashlib.sha256(payload.output_text.encode("utf-8")).hexdigest()

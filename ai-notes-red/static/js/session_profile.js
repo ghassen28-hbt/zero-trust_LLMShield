@@ -1,9 +1,9 @@
 "use strict";
 
 const roleLabels = {
-    director: "Directeur",
-    supervisor: "Superviseur",
-    employee: "Employé",
+    director: "Director",
+    supervisor: "Supervisor",
+    employee: "Employee",
 };
 
 function initials(fullName) {

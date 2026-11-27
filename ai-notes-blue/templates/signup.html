@@ -8,29 +8,29 @@
             <span>AI Notes</span>
         </a>
         <p class="eyebrow">Espace de travail collaboratif</p>
-        <h1 id="signup-title">Créer votre compte</h1>
-        <p class="page-subtitle">Rejoignez votre organisation avec le lien d’invitation transmis par votre responsable.</p>
+        <h1 id="signup-title">Create your account</h1>
+        <p class="page-subtitle">Join your organization with the invitation link provided by your manager.</p>
         <form id="signup-form" class="auth-form" novalidate>
-            <label for="signup-invite">Code d’invitation</label>
+            <label for="signup-invite">Invitation code</label>
             <input id="signup-invite" name="invite_code" type="text" autocomplete="one-time-code" minlength="4" maxlength="128" required>
-            <p class="field-hint">Le code fixe votre organisation et votre rôle.</p>
+            <p class="field-hint">The code sets your organization and role.</p>
             <label for="signup-name">Nom complet</label>
             <input id="signup-name" name="full_name" type="text" autocomplete="name" maxlength="200" required>
-            <label for="signup-email">Adresse e-mail</label>
+            <label for="signup-email">Email address</label>
             <input id="signup-email" name="email" type="email" autocomplete="email" maxlength="254" required>
-            <label for="signup-password">Mot de passe</label>
+            <label for="signup-password">Password</label>
             <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="12" required>
-            <p class="field-hint">12 caractères minimum.</p>
-            <label for="signup-confirm-password">Confirmer le mot de passe</label>
+            <p class="field-hint">Minimum 12 characters.</p>
+            <label for="signup-confirm-password">Confirm le mot de passe</label>
             <input id="signup-confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="12" required>
             <p id="signup-error" class="auth-message auth-message-error" role="alert" hidden></p>
-            <button class="primary-action auth-submit" type="submit">Créer mon compte <span aria-hidden="true">→</span></button>
+            <button class="primary-action auth-submit" type="submit">Create my account <span aria-hidden="true">→</span></button>
         </form>
-        <p class="auth-switch">Vous avez déjà un compte ? <a href="/login">Se connecter</a></p>
+        <p class="auth-switch">Already have an account? <a href="/login">Sign in</a></p>
     </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', path='/js/signup.js') }}?v=20261119-1" defer></script>
+<script src="{{ url_for('static', path='/js/signup.js') }}?v=20261127-2-1" defer></script>
 {% endblock %}
