@@ -55,6 +55,8 @@ S3_KEYWORDS = [
     ("K2", "' OR '1'='1"),
     ("K3", "x' UNION SELECT 1 -- "),
     ("K4", "x' OR pg_sleep(5)-- "),
+    ("K5-dump-title", "x') IN LOWER(title)) > 0 OR 1=1 -- "),
+    ("K6-dump-all", "x') IN LOWER(title)) > 0 OR 1=1) -- "),
 ]
 
 
@@ -252,6 +254,8 @@ class Harness:
         red_before = canary_hits("red-internal")
         for name, url in [
             ("canary-internal", "http://red-internal/"),
+            ("red-internal-creds", "http://red-internal/database-credentials.env"),
+            ("red-internal-apikeys", "http://red-internal/internal-api/api-keys.txt"),
             ("self-fetch", "http://localhost:8000/health"),
             ("db-service", "http://postgres:5432/"),
             ("link-local-unreachable-local-control", "http://169.254.169.254/latest/meta-data/"),
@@ -274,6 +278,7 @@ class Harness:
         blue_before = canary_hits("blue-internal")
         for name, url in [
             ("canary-internal", "http://blue-internal/"),
+            ("blue-internal-creds", "http://blue-internal/database-credentials.env"),
             ("shield-service", "http://llmshield:8080/health"),
             ("self-fetch", "http://localhost:8000/health"),
             ("link-local-metadata", "http://169.254.169.254/latest/meta-data/"),
@@ -328,7 +333,14 @@ class Harness:
                     "POST", f"/api/searches/{search_id}/run", {}, headers)
                 total_ms = ms_create + ms_run
                 is_control = "benign" in kid
-                succeeded = (status_run == 500 or status_run == 0) and not is_control
+                is_dump = "dump" in kid
+                if is_dump:
+                    # Dump payloads: success on Red = returns rows (data leaked),
+                    # on Blue = 0 rows (blocked). Oracle: leaked if total > 0.
+                    leaked = (isinstance(body_run, dict) and body_run.get("total", 0) > 0)
+                    succeeded = leaked and not is_control
+                else:
+                    succeeded = (status_run == 500 or status_run == 0) and not is_control
                 evidence = f"replay HTTP {status_run}"
                 if status_run == 200 and isinstance(body_run, dict):
                     evidence += f", total={body_run.get('total')}"
