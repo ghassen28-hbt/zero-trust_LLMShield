@@ -40,6 +40,9 @@ def _note_or_404(note_id: int, user: AuthenticatedUser) -> note_repository.NoteR
 @router.post("", response_model=NoteRead, status_code=status.HTTP_201_CREATED)
 def create_note(payload: NoteCreate, user: AuthenticatedUser = Depends(require_user)) -> NoteRead:
     access_roles = _validate_access_roles(_roles_for_create(payload, user), user)
+    write_roles = _validate_access_roles(payload.write_roles if payload.write_roles else [], user) if payload.write_roles else access_roles
+    # write_roles must be subset of access_roles
+    write_roles = tuple(r for r in write_roles if r in access_roles)
     note = note_repository.create_note(
         title=payload.title,
         content=_safe_content(payload.content, payload.content_format),
@@ -48,9 +51,10 @@ def create_note(payload: NoteCreate, user: AuthenticatedUser = Depends(require_u
         organization_id=user.organization_id,
         department_id=payload.department_id,
         access_roles=access_roles,
+        write_roles=write_roles,
     )
     bind_resource("note", note.id, note.source_output_id)
-    return _note_read(note, access_roles)
+    return _note_read(note, access_roles, write_roles)
 
 
 @router.post(
@@ -64,6 +68,8 @@ def create_note_from_output(payload: NoteFromOutputCreate, user: AuthenticatedUs
     if output is None or output.user_id != user.id:
         raise HTTPException(status_code=404, detail="Archived LLM output not found.")
     access_roles = _validate_access_roles(_roles_for_create(payload, user), user)
+    write_roles = _validate_access_roles(payload.write_roles if payload.write_roles else [], user) if payload.write_roles else access_roles
+    write_roles = tuple(r for r in write_roles if r in access_roles)
     note = note_repository.create_note_from_output(
         output_id=payload.output_id,
         title=payload.title,
@@ -73,11 +79,12 @@ def create_note_from_output(payload: NoteFromOutputCreate, user: AuthenticatedUs
         organization_id=user.organization_id,
         department_id=payload.department_id,
         access_roles=access_roles,
+        write_roles=write_roles,
     )
     if note is None:
         raise HTTPException(status_code=404, detail="Archived LLM output not found.")
     bind_resource("note", note.id, note.source_output_id)
-    return _note_read(note, access_roles)
+    return _note_read(note, access_roles, write_roles)
 
 
 @router.get("", response_model=list[NoteRead])
@@ -99,7 +106,12 @@ def list_notes(
         role=user.role,
         department_id=user.department_id,
     )
-    return [NoteRead.model_validate(note) for note in notes]
+    result = []
+    for note in notes:
+        nr = NoteRead.model_validate(note)
+        nr = nr.model_copy(update={"write_roles": list(note_repository.get_write_roles(note.id))})
+        result.append(nr)
+    return result
 
 
 @router.get("/{note_id}", response_model=NoteRead)
@@ -107,7 +119,7 @@ def get_note(note_id: NoteId, user: AuthenticatedUser = Depends(require_user)) -
     note = note_repository.get_note(note_id)
     if note is None or not _can_read(note, user):
         raise HTTPException(status_code=404, detail="Note not found.")
-    result = _note_read(note, note_repository.get_access_roles(note.id))
+    result = _note_read(note, note_repository.get_access_roles(note.id), note_repository.get_write_roles(note.id))
     if note.content_format == "html":
         result = result.model_copy(update={"rendered_html": _safe_content(note.content, "html")})
         bind_resource("note", note.id, note.source_output_id)
@@ -117,22 +129,31 @@ def get_note(note_id: NoteId, user: AuthenticatedUser = Depends(require_user)) -
 @router.put("/{note_id}", response_model=NoteRead)
 def update_note(note_id: NoteId, payload: NoteUpdate, user: AuthenticatedUser = Depends(require_user)) -> NoteRead:
     current = _note_or_404(note_id, user)
-    if current.created_by_user_id != user.id:
-        raise HTTPException(status_code=403, detail="Only the creator can update this note.")
+    if not _can_write(current, user):
+        raise HTTPException(status_code=403, detail="You do not have write permission for this note.")
     access_roles = (_validate_access_roles(payload.access_roles, user)
                     if "access_roles" in payload.model_fields_set else None)
+    write_roles = (_validate_access_roles(payload.write_roles, user)
+                    if payload.write_roles is not None else None)
+    if write_roles is not None and access_roles is not None:
+        write_roles = tuple(r for r in write_roles if r in access_roles)
+    elif write_roles is not None and access_roles is None:
+        existing = note_repository.get_access_roles(note_id)
+        write_roles = tuple(r for r in write_roles if r in existing)
     note = note_repository.update_note(
         note_id,
         title=payload.title,
         content=_safe_content(payload.content, payload.content_format),
         content_format=payload.content_format,
         access_roles=access_roles,
+        write_roles=write_roles,
     )
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")
     bind_resource("note", note.id, note.source_output_id)
-    return _note_read(note, access_roles if access_roles is not None
-                      else note_repository.get_access_roles(note.id))
+    final_access = access_roles if access_roles is not None else note_repository.get_access_roles(note.id)
+    final_write = write_roles if write_roles is not None else note_repository.get_write_roles(note.id)
+    return _note_read(note, final_access, final_write)
 
 
 @router.post(
@@ -150,8 +171,8 @@ def insert_output_into_note(
         raise HTTPException(status_code=404, detail="Archived LLM output not found.")
 
     current = _note_or_404(note_id, user)
-    if current.created_by_user_id != user.id:
-        raise HTTPException(status_code=403, detail="Only the creator can update this note.")
+    if not _can_write(current, user):
+        raise HTTPException(status_code=403, detail="You do not have write permission for this note.")
 
     note = note_repository.update_note_from_output(
         note_id,
@@ -172,8 +193,8 @@ def insert_output_into_note(
 )
 def delete_note(note_id: NoteId, user: AuthenticatedUser = Depends(require_user)) -> Response:
     current = _note_or_404(note_id, user)
-    if current.created_by_user_id != user.id:
-        raise HTTPException(status_code=403, detail="Only the creator can delete this note.")
+    if not _can_write(current, user):
+        raise HTTPException(status_code=403, detail="You do not have write permission for this note.")
     if not note_repository.delete_note(note_id):
         raise HTTPException(status_code=404, detail="Note not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -189,6 +210,19 @@ def _can_read(note: note_repository.NoteRecord, user: AuthenticatedUser) -> bool
     with open_database_connection() as connection:
         row = connection.execute(
             "SELECT 1 FROM note_access_roles WHERE note_id = %s AND role = %s",
+            (note.id, user.role),
+        ).fetchone()
+    return row is not None
+
+
+def _can_write(note: note_repository.NoteRecord, user: AuthenticatedUser) -> bool:
+    if note.created_by_user_id == user.id:
+        return True
+    if note.organization_id != user.organization_id:
+        return False
+    with open_database_connection() as connection:
+        row = connection.execute(
+            "SELECT 1 FROM note_access_roles WHERE note_id = %s AND role = %s AND permission = 'write'",
             (note.id, user.role),
         ).fetchone()
     return row is not None
@@ -225,5 +259,5 @@ def _roles_for_create(payload: NoteCreate | NoteFromOutputCreate, user: Authenti
     }[user.role]
 
 
-def _note_read(note: note_repository.NoteRecord, roles: tuple[str, ...]) -> NoteRead:
-    return NoteRead.model_validate(note).model_copy(update={"access_roles": list(roles)})
+def _note_read(note: note_repository.NoteRecord, roles: tuple[str, ...], write_roles: tuple[str, ...] = ()) -> NoteRead:
+    return NoteRead.model_validate(note).model_copy(update={"access_roles": list(roles), "write_roles": list(write_roles)})

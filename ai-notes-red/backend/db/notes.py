@@ -129,8 +129,8 @@ def list_notes(
     role: str,
     department_id: int | None,
 ) -> list[NoteRecord]:
-    conditions = ["TRUE"]
-    parameters: list[Any] = []
+    conditions = ["(created_by_user_id = %s OR EXISTS (SELECT 1 FROM note_access_roles nar WHERE nar.note_id = notes.id AND nar.role = %s))"]
+    parameters: list[Any] = [user_id, role]
 
     if query:
         title_condition = "POSITION(LOWER(%s) IN LOWER(title)) > 0"

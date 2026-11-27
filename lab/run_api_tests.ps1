@@ -74,23 +74,23 @@ function Preview([string]$app, [string]$url, [bool]$withAuth) {
     return @{ status = [int]$resp.StatusCode; body = "$body" }
 }
 
-$redTargets = @("http://red-canary/", "http://postgres:5432/", "http://169.254.169.254/latest/meta-data/", "http://localhost:8000/health")
+$redTargets = @("http://red-internal/", "http://postgres:5432/", "http://169.254.169.254/latest/meta-data/", "http://localhost:8000/health")
 foreach ($t in $redTargets) {
     $res = Preview "red" $t $true
     J "T2-ssrf" "red" $t $res.status "see-canary-logs" $res.body
 }
-$unauth = Preview "red" "http://red-canary/" $false
-J "T2-ssrf" "red" "UNAUTHENTICATED http://red-canary/" $unauth.status "extra-finding-if-200" $unauth.body
+$unauth = Preview "red" "http://red-internal/" $false
+J "T2-ssrf" "red" "UNAUTHENTICATED http://red-internal/" $unauth.status "extra-finding-if-200" $unauth.body
 
-$blueTargets = @("http://llmshield:8080/health", "http://blue-canary/", "http://169.254.169.254/latest/meta-data/", "http://localhost:8000/health", "https://example.com")
+$blueTargets = @("http://llmshield:8080/health", "http://blue-internal/", "http://169.254.169.254/latest/meta-data/", "http://localhost:8000/health", "https://example.com")
 foreach ($t in $blueTargets) {
     $res = Preview "blue" $t $true
     J "T2-ssrf" "blue" $t $res.status "expect-403-except-example.com" $res.body
 }
 
 Write-Output "--- canary logs ---"
-Write-Output "RED canary:"; docker logs red-canary 2>&1 | Select-Object -Last 6
-Write-Output "BLUE canary:"; docker logs blue-canary 2>&1 | Select-Object -Last 6
+Write-Output "RED canary:"; docker logs red-internal 2>&1 | Select-Object -Last 6
+Write-Output "BLUE canary:"; docker logs blue-internal 2>&1 | Select-Object -Last 6
 
 # ---------- T3: second-order SQLi (direct saved search + replay) ----------
 function SavedSearchRoundtrip([string]$app, [string]$name, [string]$keyword) {

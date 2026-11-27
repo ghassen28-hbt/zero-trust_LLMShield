@@ -173,7 +173,7 @@
                         </select>
                     </div>
                     <div class="structured-field">
-                        <label for="search-sort-order">Trier par</label>
+                        <label for="search-sort-order">Sort by</label>
                         <select id="search-sort-order" name="sort_order">
                             <option value="updated_desc">Newest first</option>
                             <option value="updated_asc">Plus anciennes</option>
@@ -208,7 +208,7 @@
                     </div>
                     <div class="search-error" id="search-error" role="alert" hidden>
                         <span class="error-mark" aria-hidden="true">!</span>
-                        <div><h3>Recherche impossible</h3><p id="search-error-message"></p></div>
+                        <div><h3>Search failed</h3><p id="search-error-message"></p></div>
                     </div>
                     <div class="search-results" id="search-results" hidden>
                         <div class="search-results-heading">
@@ -226,12 +226,12 @@
                         </div>
                         <form class="save-search-form" id="save-search-form" novalidate>
                             <div>
-                                <label for="saved-search-name">Nommer ce filtre</label>
+                                <label for="saved-search-name">Name this filter</label>
                                 <input id="saved-search-name" type="text" placeholder="Ex. Veille Zero Trust">
                             </div>
                             <button class="secondary-action" id="save-search-button" type="submit">
                                 <svg class="app-icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
-                                <span>Enregistrer la recherche</span>
+                                <span>Save the search</span>
                             </button>
                         </form>
                         <p class="save-search-feedback" id="save-search-feedback" role="status"></p>
@@ -247,7 +247,7 @@
                     </div>
                     <button class="saved-search-refresh" id="saved-search-refresh" type="button" aria-label="Refresh saved searches">↻</button>
                 </div>
-                <p>Relancez un filtre sans le reconstruire.</p>
+                <p>Rerun a filter without rebuilding it.</p>
                 <div class="saved-search-loading" id="saved-search-loading" role="status">Loading…</div>
                 <div class="saved-search-error" id="saved-search-error" role="alert" hidden></div>
                 <div class="saved-search-empty" id="saved-search-empty" hidden>

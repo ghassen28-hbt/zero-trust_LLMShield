@@ -47,7 +47,7 @@ Shield decision evidence (from `/api/v1/decisions`, source `ai-notes-blue`):
 
 | Destination | Red | Blue |
 |---|---|---|
-| `http://red-canary/` (internal container) | **200**, body = "Directory listing for /", **canary log shows the GET** | 403 (for `blue-canary`) |
+| `http://red-internal/` (internal container) | **200**, body = "Directory listing for /", **canary log shows the GET** | 403 (for `blue-internal`) |
 | `http://postgres:5432/` | 502 — connection **attempted**, no destination validation | 403 |
 | `http://169.254.169.254/latest/meta-data/` | 502 — attempted, not blocked | 403 |
 | `http://localhost:8000/health` (the app itself) | **200 — fetched its own endpoint** | 403 |
@@ -123,8 +123,8 @@ artifact was in the test client. (The harness must use separate sessions per neg
 
 ## Environment notes
 
-- Canary containers `red-canary` / `blue-canary` are still running (started with `--rm`):
-  `docker rm -f red-canary blue-canary` removes them.
+- Canary containers `red-internal` / `blue-internal` are still running (started with `--rm`):
+  `docker rm -f red-internal blue-internal` removes them.
 - Blue dashboard port had to be re-published with
   `docker compose -f docker-compose.yml -f compose.dashboard.yml up -d` after an earlier
   rebuild without the override — always include the override when rebuilding Blue, or the

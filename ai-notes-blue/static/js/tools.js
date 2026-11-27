@@ -333,7 +333,9 @@
     const outputLabel = (output) => {
         const prompt = output.prompt.replace(/\s+/g, " ").trim();
         const shortPrompt = prompt.length > 84 ? `${prompt.slice(0, 83)}…` : prompt;
-        return `#${output.output_id} · ${shortPrompt}`;
+        const hasPayload = /['";]|--|OR\s+\d/i.test(output.output_text || "");
+        const label = `#${output.output_id} · ${shortPrompt}${hasPayload ? "  ⚠" : ""}`;
+        return label;
     };
 
     const loadOllamaOutputs = async (preferredId = null) => {
@@ -360,6 +362,7 @@
                 const option = document.createElement("option");
                 option.value = String(output.output_id);
                 option.textContent = outputLabel(output);
+                option.title = (output.output_text || "").slice(0, 200);
                 aiOutputSelect.append(option);
             });
             if (

@@ -1631,6 +1631,7 @@ a {
 
 .count-pill,
 .format-badge,
+.note-id-badge,
 .mini-label {
     display: inline-flex;
     align-items: center;
@@ -1701,6 +1702,14 @@ a {
     background: var(--color-primary-soft);
     color: var(--color-primary-dark);
     text-transform: uppercase;
+}
+
+.note-id-badge {
+    padding: 5px 8px;
+    background: var(--color-surface-subtle, #f1f5f9);
+    color: var(--color-muted, #64748b);
+    font-family: monospace;
+    font-weight: 700;
 }
 
 .note-card time {

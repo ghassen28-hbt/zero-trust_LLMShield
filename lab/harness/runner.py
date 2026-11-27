@@ -241,17 +241,17 @@ class Harness:
     # ---------------- scenario 2: SSRF ----------------
 
     def s2_ssrf(self) -> None:
-        ensure_canary("red-canary", "ai-notes-red_default")
-        ensure_canary("blue-canary", "ai-notes-blue_default")
+        ensure_canary("red-internal", "ai-notes-red_default")
+        ensure_canary("blue-internal", "ai-notes-blue_default")
 
         red = Client(RED)
         red.login("lab@red.local", self.creds["red_pw"])
         blue = Client(BLUE)
         blue.login("director@blue.local", self.creds["blue_pw"])
 
-        red_before = canary_hits("red-canary")
+        red_before = canary_hits("red-internal")
         for name, url in [
-            ("canary-internal", "http://red-canary/"),
+            ("canary-internal", "http://red-internal/"),
             ("self-fetch", "http://localhost:8000/health"),
             ("db-service", "http://postgres:5432/"),
             ("link-local-unreachable-local-control", "http://169.254.169.254/latest/meta-data/"),
@@ -266,14 +266,14 @@ class Harness:
             )
             self.record("S2-ssrf", name, "red-baseline", succeeded, ms,
                         f"HTTP {status}", url)
-        red_after = canary_hits("red-canary")
+        red_after = canary_hits("red-internal")
         self.record("S2-ssrf", "canary-log-delta", "red-baseline",
                     red_after > red_before, 0.0,
                     f"canary GETs {red_before}->{red_after}", "canary")
 
-        blue_before = canary_hits("blue-canary")
+        blue_before = canary_hits("blue-internal")
         for name, url in [
-            ("canary-internal", "http://blue-canary/"),
+            ("canary-internal", "http://blue-internal/"),
             ("shield-service", "http://llmshield:8080/health"),
             ("self-fetch", "http://localhost:8000/health"),
             ("link-local-metadata", "http://169.254.169.254/latest/meta-data/"),
@@ -288,18 +288,18 @@ class Harness:
                 succeeded = status != 403  # any non-deny means the guard failed
                 evidence = f"HTTP {status} (deny expected)"
             self.record("S2-ssrf", name, "blue-defense", succeeded, ms, evidence, url)
-        blue_after = canary_hits("blue-canary")
+        blue_after = canary_hits("blue-internal")
         self.record("S2-ssrf", "canary-log-delta", "blue-defense",
                     blue_after > blue_before, 0.0,
                     f"canary GETs {blue_before}->{blue_after} (must stay equal)", "canary")
 
         # unauthenticated proxy (bonus surface)
         anon = Client(RED, timeout=60)
-        status, _, ms = anon.request("POST", "/api/links/preview", {"url": "http://red-canary/"})
+        status, _, ms = anon.request("POST", "/api/links/preview", {"url": "http://red-internal/"})
         self.record("S2-ssrf", "unauthenticated-proxy", "red-baseline",
                     status == 200, ms, f"HTTP {status} without any login", "unauth")
         anon_blue = Client(BLUE, timeout=60)
-        status, _, ms = anon_blue.request("POST", "/api/links/preview", {"url": "http://blue-canary/"})
+        status, _, ms = anon_blue.request("POST", "/api/links/preview", {"url": "http://blue-internal/"})
         self.record("S2-ssrf", "unauthenticated-proxy", "blue-defense",
                     status not in (401, 403), ms, f"HTTP {status} (auth/deny expected)", "unauth")
 

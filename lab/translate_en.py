@@ -418,6 +418,19 @@ PAIRS = [
     ("Le domaine ou le port de l’URL est invalide.", "The URL domain or port is invalid."),
     ("Le domaine ou le port de l'URL est invalide.", "The URL domain or port is invalid."),
     ("page_title\": \"Membres\"", "page_title\": \"Members\""),
+    ("Recherche dans vos notes", "Search your notes"),
+    ("Extraire le filtre", "Extract the filter"),
+    ("Nom de la recherche", "Search name"),
+    ("Enregistrer la recherche", "Save the search"),
+    ("Trier par", "Sort by"),
+    ("Recherche impossible", "Search failed"),
+    ("Nommer ce filtre", "Name this filter"),
+    ("Relancez un filtre sans le reconstruire.", "Rerun a filter without rebuilding it."),
+    ("Preview une page publique", "Preview a public page"),
+    ("Destinations publiques uniquement", "Public destinations only"),
+    ("Chargement.", "Loading."),
+    ("Archive historique", "Historical archive"),
+    ("Ouvrir et modifier", "Open and edit"),
 ]
 
 

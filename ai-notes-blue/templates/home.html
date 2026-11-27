@@ -76,7 +76,7 @@
                         <span class="note-card-title">{{ note.title }}</span>
                         <span class="note-card-content">{{ note.content | truncate(170, true, '…') }}</span>
                         <span class="note-card-footer">
-                            <span>Ouvrir et modifier</span>
+                            <span>Open and edit</span>
                             <svg class="app-icon" aria-hidden="true"><use href="#icon-arrow"></use></svg>
                         </span>
                     </button>
@@ -145,6 +145,14 @@
                             <label class="note-sharing-option"><input type="checkbox" name="access_roles" value="employee"><span>Employees</span></label>
                         </div>
                         <p class="note-sharing-summary" id="note-sharing-summary" aria-live="polite"></p>
+                    </fieldset>
+                    <fieldset class="note-sharing" id="note-sharing-write">
+                        <legend>Who can edit this note?</legend>
+                        <div class="note-sharing-options">
+                            <label class="note-sharing-option"><input type="checkbox" name="write_roles" value="director"><span>Directors</span></label>
+                            <label class="note-sharing-option"><input type="checkbox" name="write_roles" value="supervisor"><span>Supervisors</span></label>
+                            <label class="note-sharing-option"><input type="checkbox" name="write_roles" value="employee"><span>Employees</span></label>
+                        </div>
                     </fieldset>
                     <div class="field-group format-field">
                         <label for="note-format">Content format</label>

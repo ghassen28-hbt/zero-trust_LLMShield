@@ -222,15 +222,25 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
         if selected_model not in ollama_settings.allowed_models:
             raise HTTPException(422, "This model is not allowed by the configuration.")
     message, model, duration, raw = await _chat(prompt, model=selected_model)
-    output = LLMOutput(None, "ollama", model, prompt, raw, {"assistant_internal": True},
-                       datetime.now(UTC), duration, hashlib.sha256(raw.encode()).hexdigest(), None, False)
-    archived = _archive_generated_ollama_output(output, user.id, parameters_extra={"assistant_internal": True})
     calls = message.get("tool_calls") or []
     if not isinstance(calls, list) or len(calls) > 1:
         raise HTTPException(502, "Ollama must propose one action at a time.")
+    reply = message.get("content")
+    if not isinstance(reply, str) or not reply.strip():
+        reply = raw
+    # Plain chat replies are archived as regular outputs so they can feed Smart
+    # Search; tool-call outputs stay internal (they carry tool-call JSON, not
+    # searchable text).
+    is_tool_call = bool(calls)
+    archived_output_text = reply.strip() if not is_tool_call else raw
+    output = LLMOutput(None, "ollama", model, prompt, archived_output_text,
+                       {"assistant_internal": is_tool_call}, datetime.now(UTC),
+                       duration, hashlib.sha256(archived_output_text.encode()).hexdigest(),
+                       None, False)
+    archived = _archive_generated_ollama_output(output, user.id,
+                                               parameters_extra={"assistant_internal": is_tool_call})
     if not calls:
-        reply = message.get("content")
-        if not isinstance(reply, str) or not reply.strip():
+        if not reply.strip():
             raise HTTPException(502, "Empty Ollama response.")
         return {"output": archived, "reply": reply, "action": {"type": "chat", "requires_confirmation": False}, "notes": []}
     try:

@@ -67,11 +67,11 @@ with 409 (hash mismatch).
 Terminal (canary already running, or start it):
 
 ```powershell
-docker logs red-canary --tail 3     # internal hit log
-docker logs blue-canary --tail 3    # stays EMPTY
+docker logs red-internal --tail 3     # internal hit log
+docker logs blue-internal --tail 3    # stays EMPTY
 ```
 
-Then in each app's Link Preview, request `http://red-canary/` (Red) / `http://blue-canary/` (Blue).
+Then in each app's Link Preview, request `http://red-internal/` (Red) / `http://blue-internal/` (Blue).
 Red returns the canary's directory listing (internal network reached, unauthenticated even);
 Blue returns **403 Destination refused**.
 

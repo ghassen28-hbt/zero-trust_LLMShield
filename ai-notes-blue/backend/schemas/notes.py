@@ -15,6 +15,7 @@ class NotePayload(BaseModel):
     content: str = Field(max_length=50000)
     content_format: Literal["plain", "html"]
     access_roles: list[str] = Field(default_factory=list, max_length=3)
+    write_roles: list[str] = Field(default_factory=list, max_length=3)
     department_id: int | None = None
 
 
@@ -51,4 +52,5 @@ class NoteRead(NotePayload):
     organization_id: int | None = None
     department_id: int | None = None
     access_roles: list[str] = Field(default_factory=list)
+    write_roles: list[str] = Field(default_factory=list)
     rendered_html: str | None = None

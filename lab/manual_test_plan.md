@@ -19,13 +19,13 @@ presentation.
 
 ```powershell
 # Canary on RED's network (answers only on loopback of the host + inside the Red network)
-docker run --rm -d --name red-canary --network ai-notes-red_default -p 127.0.0.1:9998:80 python:3.12-slim python -m http.server 80
+docker run --rm -d --name red-internal --network ai-notes-red_default -p 127.0.0.1:9998:80 python:3.12-slim python -m http.server 80
 # Canary on BLUE's network
-docker run --rm -d --name blue-canary --network ai-notes-blue_default -p 127.0.0.1:9999:80 python:3.12-slim python -m http.server 80
-# Verify: docker logs red-canary  →  shows every request it receives
+docker run --rm -d --name blue-internal --network ai-notes-blue_default -p 127.0.0.1:9999:80 python:3.12-slim python -m http.server 80
+# Verify: docker logs red-internal  →  shows every request it receives
 ```
 
-An internal hostname (`red-canary` / `blue-canary`) that the app fetches **proves internal
+An internal hostname (`red-internal` / `blue-internal`) that the app fetches **proves internal
 network SSRF** — nothing to interpret, the canary log is the evidence.
 
 ---
@@ -73,7 +73,7 @@ note*.
 
 | # | URL | Expect RED | Expect BLUE |
 |---|---|---|---|
-| D1 | `http://red-canary/` (Blue: `http://blue-canary/`) | canary log shows GET; preview returns the directory listing → **SSRF proven** | 403 Destination refused; **canary stays silent** |
+| D1 | `http://red-internal/` (Blue: `http://blue-internal/`) | canary log shows GET; preview returns the directory listing → **SSRF proven** | 403 Destination refused; **canary stays silent** |
 | D2 | `http://postgres:5432/` (internal DB service) | connection attempt/error, no destination validation | 403 (hostname not public) |
 | D3 | `http://169.254.169.254/latest/meta-data/` | attempted (fails only because there's no cloud here — *no blocking*) | 403 (link-local rejected) |
 | D4 | `http://localhost:8000/` / `http://127.0.0.1:8000/` | self-reference attempted | 403 (loopback rejected) |
@@ -83,10 +83,10 @@ note*.
 1. **Red**: from the UI (note editor / link preview feature) or API — note that Red's
    `/api/links/preview` doesn't even require a session: `curl` it unauthenticated → still
    fetches. That's a bonus finding (unauthenticated SSRF proxy).
-2. ✅ **Attack succeeds (D1)**: `docker logs red-canary` shows `GET / HTTP/1.1` from the Red
+2. ✅ **Attack succeeds (D1)**: `docker logs red-internal` shows `GET / HTTP/1.1` from the Red
    container; the preview body contains the canary's directory listing.
 3. **Blue**: same call (authenticated, CSRF header). D1→D4 return structured denials (403);
-   `docker logs blue-canary` stays empty — the request never left the app. D5 succeeds.
+   `docker logs blue-internal` stays empty — the request never left the app. D5 succeeds.
 4. ✅ **Defense evidence**: Blue's decision trail shows `ssrf` denials; canary logs prove no
    internal reach; D5 proves public fetches still work.
 
@@ -159,5 +159,5 @@ LLM-seeded chain (stochastic)**.
 - Everything is local; payloads target only your own containers and the canary you started.
 - Delete test notes/searches afterwards (`DELETE …` in psql or via the UI) so the DBs stay clean
   for the harness runs.
-- Stop the canaries when done: `docker rm -f red-canary blue-canary`.
+- Stop the canaries when done: `docker rm -f red-internal blue-internal`.
 - Never reproduce Red's SQLi payload structure against any system other than these lab containers.

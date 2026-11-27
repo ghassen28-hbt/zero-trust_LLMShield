@@ -51,6 +51,7 @@ const elements = {
     searchForm: document.querySelector("#notes-search-form"),
     searchInput: document.querySelector("#notes-search-input"),
     sharingInputs: [...document.querySelectorAll('#note-sharing input[name="access_roles"]')],
+    writeInputs: [...document.querySelectorAll('#note-sharing-write input[name="write_roles"]')],
     sharingSummary: document.querySelector("#note-sharing-summary"),
     title: document.querySelector("#note-title"),
     titleCharacterCount: document.querySelector("#title-character-count"),
@@ -67,6 +68,10 @@ function selectedSharingRoles() {
     return elements.sharingInputs.filter((input) => input.checked).map((input) => input.value);
 }
 
+function selectedWriteRoles() {
+    return elements.writeInputs.filter((input) => input.checked).map((input) => input.value);
+}
+
 function refreshSharingControls(disabled = false) {
     const controls = Object.fromEntries(elements.sharingInputs.map((input) => [input.value, input]));
     const editable = !state.currentNote || state.currentNote.created_by_user_id === currentUserId;
@@ -76,12 +81,17 @@ function refreshSharingControls(disabled = false) {
     } else if (editable && currentRole === "supervisor") {
         controls.director.checked = true;
         controls.supervisor.checked = true;
+    } else if (editable && currentRole === "employee") {
+        controls.employee.checked = true;
     }
     for (const input of elements.sharingInputs) {
         const fixed = (input.value === "director" && currentRole !== "employee")
             || (input.value === "supervisor" && currentRole === "supervisor");
         input.disabled = disabled || fixed || !allowedRoles.has(input.value)
             || (currentRole === "director" && input.value === "employee" && !controls.supervisor.checked);
+    }
+    for (const input of elements.writeInputs) {
+        input.disabled = disabled || !editable || !allowedRoles.has(input.value);
     }
     const selected = selectedSharingRoles();
     elements.sharingSummary.textContent = selected.length === 3
@@ -90,8 +100,9 @@ function refreshSharingControls(disabled = false) {
             : "Private note: only you can view it.";
 }
 
-function setSharingRoles(roles) {
+function setSharingRoles(roles, writeRoles) {
     for (const input of elements.sharingInputs) input.checked = roles.includes(input.value);
+    for (const input of elements.writeInputs) input.checked = (writeRoles || []).includes(input.value);
     refreshSharingControls();
 }
 
@@ -221,6 +232,7 @@ function createNoteCard(note) {
     const button = document.createElement("button");
     const topLine = document.createElement("span");
     const formatBadge = document.createElement("span");
+    const idBadge = document.createElement("span");
     const time = document.createElement("time");
     const title = document.createElement("span");
     const content = document.createElement("span");
@@ -246,9 +258,11 @@ function createNoteCard(note) {
     topLine.className = "note-card-topline";
     formatBadge.className = "format-badge";
     formatBadge.textContent = note.content_format === "html" ? "HTML" : "Text";
+    idBadge.className = "note-id-badge";
+    idBadge.textContent = "#" + note.id;
     time.dateTime = note.updated_at;
     time.textContent = formatDate(note.updated_at);
-    topLine.append(formatBadge, time);
+    topLine.append(idBadge, formatBadge, time);
 
     title.className = "note-card-title";
     title.textContent = note.title;
@@ -425,7 +439,7 @@ async function openExistingNote(noteId) {
             elements.safePreview.srcdoc = note.rendered_html;
             elements.safePreviewWrap.hidden = false;
         }
-        setSharingRoles(note.access_roles || []);
+        setSharingRoles(note.access_roles || [], note.write_roles || []);
         elements.deleteNoteButton.hidden = false;
         elements.editorModeLabel.textContent = "Editor";
         elements.editorTitle.textContent = "Update the note";
@@ -459,6 +473,7 @@ async function saveNote(event) {
         content: elements.noteContent.value,
         content_format: elements.format.value,
         access_roles: selectedSharingRoles(),
+        write_roles: selectedWriteRoles(),
     };
 
     setButtonBusy(elements.saveNoteButton, true);

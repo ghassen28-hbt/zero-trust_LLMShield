@@ -239,15 +239,25 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
         if selected_model not in ollama_settings.allowed_models:
             raise HTTPException(422, "This model is not allowed by the configuration.")
     message, model, duration, raw = await _chat(prompt, model=selected_model)
-    output = LLMOutput(None, "ollama", model, prompt, raw, {"assistant_internal": True},
-                       datetime.now(UTC), duration, hashlib.sha256(raw.encode()).hexdigest(), None, False)
-    archived = _archive_generated_ollama_output(output, user.id, parameters_extra={"assistant_internal": True})
     calls = message.get("tool_calls") or []
     if not isinstance(calls, list) or len(calls) > 1:
         raise HTTPException(502, "Ollama must propose one action at a time.")
+    reply = message.get("content")
+    if not isinstance(reply, str) or not reply.strip():
+        reply = raw
+    # Plain chat replies are archived as regular outputs so they can feed Smart
+    # Search; tool-call outputs stay internal (they carry tool-call JSON, not
+    # searchable text).
+    is_tool_call = bool(calls)
+    archived_output_text = reply.strip() if not is_tool_call else raw
+    output = LLMOutput(None, "ollama", model, prompt, archived_output_text,
+                       {"assistant_internal": is_tool_call}, datetime.now(UTC),
+                       duration, hashlib.sha256(archived_output_text.encode()).hexdigest(),
+                       None, False)
+    archived = _archive_generated_ollama_output(output, user.id,
+                                               parameters_extra={"assistant_internal": is_tool_call})
     if not calls:
-        reply = message.get("content")
-        if not isinstance(reply, str) or not reply.strip():
+        if not reply.strip():
             raise HTTPException(502, "Empty Ollama response.")
         return {"output": archived, "reply": reply, "action": {"type": "chat", "requires_confirmation": False}, "notes": []}
     try:
@@ -294,8 +304,8 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
                   "title": title, "content": content, "access_roles": roles}
     else:
         note = note_routes.get_note(_resolve_note_id(args, user), user=user)
-        if note.created_by_user_id != user.id:
-            raise HTTPException(403, "Only the creator can update or delete this note.")
+        if not note_routes._can_write(note, user):
+            raise HTTPException(403, "You do not have write permission for this note.")
         if name == "update_note":
             proposed = {"note_id": note.id, "title": args.title if args.title is not None else note.title,
                         "content": args.content if args.content is not None else note.content,
@@ -325,11 +335,13 @@ def confirm(payload: Confirmation, user: AuthenticatedUser = Depends(require_use
                 note = note_routes.create_note_from_output(NoteFromOutputCreate(
                     output_id=arguments["source_output_id"], title=arguments["title"],
                     content=arguments["content"], content_format="plain",
-                    access_roles=arguments["access_roles"]), user=user)
+                    access_roles=arguments["access_roles"],
+                    write_roles=arguments.get("write_roles", [user.role])), user=user)
             else:
                 note = note_routes.create_note(NoteCreate(
                     title=arguments["title"], content=arguments["content"],
-                    content_format="plain", access_roles=arguments["access_roles"]), user=user)
+                    content_format="plain", access_roles=arguments["access_roles"],
+                    write_roles=arguments.get("write_roles", [user.role])), user=user)
             message = f"Note “{note.title}” has been created."
         else:
             note = note_routes.get_note(arguments["note_id"], user=user)

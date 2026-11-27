@@ -74,6 +74,8 @@ function refreshSharingControls(disabled = false) {
     } else if (editable && currentRole === "supervisor") {
         controls.director.checked = true;
         controls.supervisor.checked = true;
+    } else if (editable && currentRole === "employee") {
+        controls.employee.checked = true;
     }
     for (const input of elements.sharingInputs) {
         const fixed = (input.value === "director" && currentRole !== "employee")
@@ -229,6 +231,7 @@ function createNoteCard(note) {
     const button = document.createElement("button");
     const topLine = document.createElement("span");
     const formatBadge = document.createElement("span");
+    const idBadge = document.createElement("span");
     const time = document.createElement("time");
     const title = document.createElement("span");
     const content = document.createElement("span");
@@ -254,9 +257,11 @@ function createNoteCard(note) {
     topLine.className = "note-card-topline";
     formatBadge.className = "format-badge";
     formatBadge.textContent = note.content_format === "html" ? "HTML" : "Text";
+    idBadge.className = "note-id-badge";
+    idBadge.textContent = "#" + note.id;
     time.dateTime = note.updated_at;
     time.textContent = formatDate(note.updated_at);
-    topLine.append(formatBadge, time);
+    topLine.append(idBadge, formatBadge, time);
 
     title.className = "note-card-title";
     title.innerHTML = note.title;

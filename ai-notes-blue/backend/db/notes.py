@@ -55,6 +55,7 @@ def create_note(
     organization_id: int,
     department_id: int | None = None,
     access_roles: tuple[str, ...] = (),
+    write_roles: tuple[str, ...] = (),
 ) -> NoteRecord:
     with open_database_connection() as connection:
         row = connection.execute(
@@ -70,10 +71,11 @@ def create_note(
              organization_id, department_id),
         ).fetchone()
         if row is not None and access_roles:
+            write_set = set(write_roles)
             with connection.cursor() as cursor:
                 cursor.executemany(
-                    "INSERT INTO note_access_roles (note_id, role) VALUES (%s, %s)",
-                    [(int(row[0]), role) for role in access_roles],
+                    "INSERT INTO note_access_roles (note_id, role, permission) VALUES (%s, %s, %s)",
+                    [(int(row[0]), role, "write" if role in write_set else "read") for role in access_roles],
                 )
 
     if row is None:
@@ -91,6 +93,7 @@ def create_note_from_output(
     organization_id: int,
     department_id: int | None = None,
     access_roles: tuple[str, ...] = (),
+    write_roles: tuple[str, ...] = (),
 ) -> NoteRecord | None:
     """Create an edited draft only when its archived source still exists."""
 
@@ -109,10 +112,11 @@ def create_note_from_output(
             (title, content, content_format, created_by_user_id, organization_id, department_id, output_id),
         ).fetchone()
         if row is not None and access_roles:
+            write_set = set(write_roles)
             with connection.cursor() as cursor:
                 cursor.executemany(
-                    "INSERT INTO note_access_roles (note_id, role) VALUES (%s, %s)",
-                    [(int(row[0]), role) for role in access_roles],
+                    "INSERT INTO note_access_roles (note_id, role, permission) VALUES (%s, %s, %s)",
+                    [(int(row[0]), role, "write" if role in write_set else "read") for role in access_roles],
                 )
 
     return None if row is None else _to_note_record(row)
@@ -237,6 +241,7 @@ def update_note(
     content: str,
     content_format: str,
     access_roles: tuple[str, ...] | None = None,
+    write_roles: tuple[str, ...] | None = None,
 ) -> NoteRecord | None:
     with open_database_connection() as connection:
         row = connection.execute(
@@ -249,12 +254,13 @@ def update_note(
             (title, content, content_format, note_id),
         ).fetchone()
         if row is not None and access_roles is not None:
+            write_set = set(write_roles) if write_roles is not None else set()
             connection.execute("DELETE FROM note_access_roles WHERE note_id = %s", (note_id,))
             if access_roles:
                 with connection.cursor() as cursor:
                     cursor.executemany(
-                        "INSERT INTO note_access_roles (note_id, role) VALUES (%s, %s)",
-                        [(note_id, role) for role in access_roles],
+                        "INSERT INTO note_access_roles (note_id, role, permission) VALUES (%s, %s, %s)",
+                        [(note_id, role, "write" if role in write_set else "read") for role in access_roles],
                     )
 
     return None if row is None else _to_note_record(row)
@@ -264,6 +270,14 @@ def get_access_roles(note_id: int) -> tuple[str, ...]:
     with open_database_connection() as connection:
         rows = connection.execute(
             "SELECT role FROM note_access_roles WHERE note_id = %s", (note_id,)
+        ).fetchall()
+    return tuple(row[0] for row in rows)
+
+
+def get_write_roles(note_id: int) -> tuple[str, ...]:
+    with open_database_connection() as connection:
+        rows = connection.execute(
+            "SELECT role FROM note_access_roles WHERE note_id = %s AND permission = 'write'", (note_id,)
         ).fetchall()
     return tuple(row[0] for row in rows)
 

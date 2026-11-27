@@ -1,57 +1,112 @@
 # AI Notes Red / Blue + LLMShield
 
-LLMShield is an independent security engine integrated only with Blue. The original `ai-notes/` application and its separate Git repository remain untouched and excluded from this repository.
+**Project 14 — Zero-Trust Validation of LLM Outputs** (Master SSI)
 
-| Component | Local URL | Storage |
-| --- | --- | --- |
-| Blue | http://localhost:8001 | Existing Blue PostgreSQL volume |
-| Red laboratory | http://127.0.0.1:8002 | Separate existing Red database and volume |
-| Shield dashboard / Swagger | http://127.0.0.1:8010/dashboard and /docs | Separate audit volume |
+A Red-vs-Blue prototype: Red is an intentionally vulnerable AI notes app, Blue is the hardened twin, and LLMShield is an independent security engine. Demonstrates defending against LLM-driven XSS, SSRF, and second-order SQLi.
 
-Use the two browser hosts exactly as shown: cookies are not isolated by TCP port. Blue and Red enforce separate canonical hosts and distinct session-cookie names. Existing browser sessions must log in again. Both `localhost` and `127.0.0.1` resolve on this workstation. Do not configure a shared parent-domain cookie.
+---
 
-## Start
+## Quick Start
 
-**Everyday use — from the repository root:**
+### Prerequisites
+- Docker Desktop (running)
+- Python 3.12+
+- Ollama (with models `qwen2.5:3b` and `qwen3:1.7b`)
 
-```powershell
-.\start.ps1     # starts Docker (if needed), Ollama (if needed), both apps, and opens the browser tabs
-.\stop.ps1      # stops both apps; databases and volumes are preserved
-```
-
-Double-click `start.cmd` / `stop.cmd` for the same without a terminal. Options:
-`.\start.ps1 -Mode red|blue` (one app only), `.\start.ps1 -NoBrowser` (no tabs).
-
-**Granular control (`control.ps1`):**
+### Start everything
 
 ```powershell
-.\control.ps1 start              # boot both (Blue with the Shield dashboard, Red lab)
-.\control.ps1 start -Mode blue   # only the hardened app
-.\control.ps1 start -Mode red    # only the vulnerable lab
-.\control.ps1 restart -Mode red  # stop + start
-.\control.ps1 status             # containers, health, URLs, credential locations
-.\control.ps1 stop               # stop containers; volumes are preserved
+.\start.ps1
 ```
 
-Manual steps, equivalent to the launcher:
+This starts Docker (if needed), Ollama (if needed), both apps, and opens browser tabs.
 
-1. Run `python llmshield/init_secrets.py` and `python ai-notes-blue/scripts/init_secrets.py` from this directory. Existing credentials are preserved.
-2. In `ai-notes-blue/`, run `docker compose -f docker-compose.yml -f compose.dashboard.yml up --build -d`. Omit the second file when no local Shield admin port is needed.
-3. Initialize the first director interactively with `docker compose exec app python -m backend.bootstrap_admin`. Choose the organization, identity and password locally. Existing unowned notes are assigned to this director.
-4. In `ai-notes-red/`, run `docker compose up --build -d`. Red remains intentionally vulnerable and never calls Shield. Its local credentials remain in its ignored `.env`.
+**Alternative (granular control):**
+```powershell
+.\control.ps1 start          # both apps
+.\control.ps1 start -Mode blue  # only hardened app
+.\control.ps1 start -Mode red   # only vulnerable lab
+.\control.ps1 status           # check health + URLs
+.\control.ps1 stop            # stop (volumes preserved)
+```
 
-Blue uses a non-superuser database role. The one-shot `migrate` service alone receives database administrator credentials; the web process receives a mounted runtime-password secret. Blue and Shield run as non-root users on read-only filesystems.
+**Double-click** `start.cmd` / `stop.cmd` to run without a terminal.
 
-Two small network-namespace containers enforce kernel egress rules with only `NET_ADMIN`; they receive no secrets and mount no Docker socket. Blue can connect only to PostgreSQL:5432, Shield:8080 and host Ollama:11434. Shield can initiate only public HTTP(S) connections. Existing connections and local health checks remain permitted. Destination IPs refresh every 15 seconds. PostgreSQL is on an internal Docker network. A custom Ollama host/port requires updating the explicit network endpoint policy too.
+### URLs & Credentials
 
-The Blue database was backed up locally before hardening under `ai-notes-blue/.backups/` (ignored by Git and Docker). Never use `docker compose down -v` to stop this project. Schema changes are additive; existing records and volumes are preserved.
+| App | URL | Login |
+|-----|-----|-------|
+| Blue (hardened) | http://localhost:8001 | `director@blue.local` / `Cq7Z6VYHujImWSvDGsET` |
+| Red (vulnerable) | http://127.0.0.1:8002 | `lab@red.local` / `VXaIEvUzZPd6LmbHhN5CuYkl` |
+| Shield Dashboard | http://127.0.0.1:8010/dashboard | `audit` / (token in `llmshield/.secrets/audit_token`) |
 
-## Security boundaries and evidence
+> **Important:** Use `localhost` for Blue and `127.0.0.1` for Red. Cookies are host-scoped — do not swap.
 
-HTML is sanitized before storage and before formatted preview. Link Preview uses Shield's fetch result. Saved-search values stay parameterized in psycopg; filter validation is distinct from SQL AST validation. Replay verifies archive ownership before returning content.
+### SSRF Canary (optional, for demo)
+```powershell
+docker run --rm -d --name red-internal --network ai-notes-red_default -p 127.0.0.1:9998:80 python:3.12-slim python -m http.server 80
+docker run --rm -d --name blue-internal --network ai-notes-blue_default -p 127.0.0.1:9999:80 python:3.12-slim python -m http.server 80
+powershell -File lab/populate_canaries.ps1
+```
 
-`security_decision_links` in Blue records decision IDs, input hashes, correlation IDs, users and resource IDs, plus source-output hashes where available. Authenticated users can read their own records at `GET /api/security/decisions`. Evidence is written before guarded operations; successful note/search operations then bind their resource. Remote audit and application writes are not one distributed transaction: interrupted operations may leave unbound evidence. The link table stores no raw payloads.
+---
 
-See [LLMShield documentation](llmshield/README.md) for the API and dashboard. Metrics represent actual events, not attack-success rates. No new attack demonstrations, datasets, Promptfoo configuration or automated suite were added in this phase. Historical AI Notes tests remain legacy material and must not be advertised as current coverage. Docker builds use `requirements.lock` for Blue and Shield runtime dependencies; system packages and build tools are not fully hermetic.
+## Project Structure
 
-The [earlier analysis](AI_NOTES_RED_BLUE_ANALYSIS.md) is historical and predates this integration. This README describes the current deployment.
+```
+zero-trust_LLMShield/
+├── ai-notes-blue/          # Hardened app (Blue)
+│   ├── backend/            # FastAPI + LLMShield guards
+│   ├── static/             # Frontend (JS, CSS)
+│   ├── templates/          # Jinja2 templates
+│   ├── database/           # PostgreSQL schema
+│   └── docker-compose.yml
+├── ai-notes-red/           # Vulnerable lab (Red)
+│   ├── backend/            # FastAPI (no guards)
+│   └── docker-compose.yml
+├── llmshield/              # Independent security engine
+│   ├── guards/             # HTML sanitizer, SSRF guard, filter guard
+│   ├── dashboard.py        # Audit dashboard
+│   └── api.py              # Guard API endpoints
+├── lab/                    # Test scripts, harness, results
+│   ├── TEST_CHEATSHEET.md  # All test prompts & payloads
+│   ├── harness/runner.py   # Automated ASR harness
+│   └── manual_test_plan.md
+├── start.ps1 / stop.ps1 / control.ps1
+└── README.md
+```
+
+---
+
+## What's Being Demonstrated
+
+| Vulnerability | Red (vulnerable) | Blue (hardened) |
+|---|---|---|
+| Stored XSS | Payloads stored raw, execute in browser | Sanitized pre-storage, 0 executions |
+| SSRF | Internal services fetched (canary, localhost) | 403, canary stays silent |
+| 2nd-order SQLi | Stored keyword reaches SQL parser (500) | Parameterized, 0 rows |
+| Excessive agency | Writes execute immediately | Proposal + human confirmation |
+| Cross-tenant access | Any user reads/deletes any note | 404/403, scoped |
+| CSRF | No protection | Double-submit token required |
+| Invite codes | Fixed `1111`/`2222`/`3333` | Random expiring tokens |
+
+---
+
+## Key Files
+
+- **`VULNERABILITY_REPORT.md`** — 10 findings (V1–V10) with CWE/OWASP mapping, PoC, remediation
+- **`DEMO_SCRIPT.md`** — 10-minute timed live demo runbook
+- **`lab/TEST_CHEATSHEET.md`** — All test prompts, payloads, credentials, and expected results
+- **`lab/manual_test_plan.md`** — Manual test plan (T1–T5)
+- **`lab/manual_test_results.md`** — All test results + LLM compliance experiments
+- **`FINAL_AUDIT.md`** — Completion matrix (R1–R13)
+- **`PROJECT14_ASSIGNMENT_MAP.md`** — Requirements map, threat model, slide outline
+
+---
+
+## Notes
+
+- **Never** use `docker compose down -v` (preserves DB volumes)
+- Blue uses a non-superuser DB role; schema changes are additive
+- Red is intentionally vulnerable — do not deploy outside the lab
+- Canary containers: `docker rm -f red-internal blue-internal` to clean up

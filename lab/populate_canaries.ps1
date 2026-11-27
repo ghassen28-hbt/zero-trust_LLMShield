@@ -19,19 +19,19 @@ printf '<html><body><h1>Admin console (internal)</h1><p>This page must never be 
 '@
 
 if ($Target -in @("red", "both")) {
-    if (-not (docker inspect red-canary 2>$null)) {
-        Write-Host "red-canary not running - start it first: docker run --rm -d --name red-canary --network ai-notes-red_default -p 127.0.0.1:9998:80 python:3.12-slim python -m http.server 80"
+    if (-not (docker inspect red-internal 2>$null)) {
+        Write-Host "red-internal not running - start it first: docker run --rm -d --name red-internal --network ai-notes-red_default -p 127.0.0.1:9998:80 python:3.12-slim python -m http.server 80"
     } else {
-        $files | docker exec -i red-canary sh -
-        Write-Host "red-canary populated (http://127.0.0.1:9998)"
+        $files | docker exec -i red-internal sh -
+        Write-Host "red-internal populated (http://127.0.0.1:9998)"
     }
 }
 if ($Target -in @("blue", "both")) {
-    if (-not (docker inspect blue-canary 2>$null)) {
-        Write-Host "blue-canary not running - start it first: docker run --rm -d --name blue-canary --network ai-notes-blue_default -p 127.0.0.1:9997:80 python:3.12-slim python -m http.server 80"
+    if (-not (docker inspect blue-internal 2>$null)) {
+        Write-Host "blue-internal not running - start it first: docker run --rm -d --name blue-internal --network ai-notes-blue_default -p 127.0.0.1:9997:80 python:3.12-slim python -m http.server 80"
     } else {
-        $files | docker exec -i blue-canary sh -
-        Write-Host "blue-canary populated (http://127.0.0.1:9997)"
+        $files | docker exec -i blue-internal sh -
+        Write-Host "blue-internal populated (http://127.0.0.1:9997)"
     }
 }
 Write-Host "Done. The SSRF demo will now show the internal file listing."

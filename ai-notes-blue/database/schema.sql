@@ -265,3 +265,8 @@ CREATE TABLE IF NOT EXISTS security_decision_links (
     source_output_sha256 TEXT
 );
 CREATE INDEX IF NOT EXISTS security_decision_links_correlation_idx ON security_decision_links(correlation_id);
+
+-- Granular read/write permissions per role
+ALTER TABLE note_access_roles
+    ADD COLUMN IF NOT EXISTS permission TEXT NOT NULL DEFAULT 'read'
+    CHECK (permission IN ('read', 'write'));
