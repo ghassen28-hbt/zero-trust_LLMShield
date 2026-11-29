@@ -65,24 +65,3 @@ class PageParser(HTMLParser):
     def handle_data(self, data):
         if self.in_title:
             self.title += data
-
-
-async def preview_url(url: str, **kwargs) -> LinkPreviewData:
-    try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=30) as client:
-            response = await client.get(url)
-    except httpx.TimeoutException as exc:
-        raise LinkPreviewTimeoutError("The remote server timed out.") from exc
-    except httpx.RequestError as exc:
-        raise LinkPreviewFetchError(str(exc)) from exc
-    parser = PageParser()
-    parser.feed(response.text)
-    domain = urlsplit(str(response.url)).hostname or ""
-    return LinkPreviewData(
-        requested_url=url, final_url=str(response.url), domain=domain,
-        title=parser.title.strip() or domain, description=parser.description,
-        excerpt=response.text[:400], site_name=None,
-        content_type=response.headers.get("content-type", ""),
-        status_code=response.status_code, fetched_at=datetime.now(UTC),
-        truncated=False,
-    )

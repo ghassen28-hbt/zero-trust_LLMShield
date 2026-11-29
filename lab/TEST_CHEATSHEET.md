@@ -4,9 +4,9 @@
 
 | App | URL | Email | Password |
 |-----|-----|-------|----------|
-| Blue | http://localhost:8001 | director@blue.local | Cq7Z6VYHujImWSvDGsET |
-| Red | http://127.0.0.1:8002 | lab@red.local | VXaIEvUzZPd6LmbHhN5CuYkl |
-| Shield Dashboard | http://127.0.0.1:8010/dashboard | audit | b9bb9e6d1859eb2b1d8e950dffa91334e82d864b893afaf18f138b6c045844a4968cc97fee47134b07e23259dd0c4cde |
+| Blue | http://localhost:8001 | director@blue.local | (see ai-notes-blue/.secrets/blue_director.txt) |
+| Red | http://127.0.0.1:8002 | lab@red.local | (see ai-notes-red/.env) |
+| Shield Dashboard | http://127.0.0.1:8010/dashboard | audit | (see llmshield/.secrets/audit_token) |
 
 ## SQLi Payloads
 
