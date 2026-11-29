@@ -36,8 +36,8 @@ This starts Docker (if needed), Ollama (if needed), both apps, and opens browser
 
 | App | URL | Login |
 |-----|-----|-------|
-| Blue (hardened) | http://localhost:8001 | `director@blue.local` / `Cq7Z6VYHujImWSvDGsET` |
-| Red (vulnerable) | http://127.0.0.1:8002 | `lab@red.local` / `VXaIEvUzZPd6LmbHhN5CuYkl` |
+| Blue (hardened) | http://localhost:8001 | `director@blue.local` / (see .secrets/blue_director.txt) |
+| Red (vulnerable) | http://127.0.0.1:8002 | `lab@red.local` / (see .env RED_LAB_PASSWORD) |
 | Shield Dashboard | http://127.0.0.1:8010/dashboard | `audit` / (token in `llmshield/.secrets/audit_token`) |
 
 > **Important:** Use `localhost` for Blue and `127.0.0.1` for Red. Cookies are host-scoped — do not swap.
