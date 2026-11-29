@@ -7,9 +7,9 @@
     --color-text: #202536;
     --color-muted: #6f778c;
     --color-soft: #9299aa;
-    --color-primary: #5b5bd6;
-    --color-primary-dark: #4747bd;
-    --color-primary-soft: #ededff;
+    --color-primary: #dc2626;
+    --color-primary-dark: #b91c1c;
+    --color-primary-soft: #fee2e2;
     --color-danger: #c63f52;
     --color-danger-soft: #fff0f2;
     --color-success: #20845a;
@@ -30,7 +30,7 @@
     place-items: center;
     padding: 32px 20px;
     background:
-        radial-gradient(ellipse at 12% 8%, rgb(91 91 214 / 10%), transparent 36%),
+        radial-gradient(ellipse at 12% 8%, rgb(dc 26 26 / 10%), transparent 36%),
         var(--color-bg);
 }
 
@@ -82,7 +82,7 @@
     border-radius: 12px; outline: 0; background: #fff; color: var(--color-text); font: inherit; font-size: 14px;
     transition: border-color .18s ease, box-shadow .18s ease;
 }
-.auth-card form input:focus, .invite-form select:focus, .invite-link-row input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgb(91 91 214 / 12%); }
+.auth-card form input:focus, .invite-form select:focus, .invite-link-row input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgb(dc 26 26 / 12%); }
 .auth-card .primary-action { width: 100%; justify-content: center; margin-top: 12px; }
 .auth-card .auth-switch { margin: 24px 0 0; color: var(--color-muted); font-size: 13px; text-align: center; }
 .auth-switch a { color: var(--color-primary-dark); font-weight: 720; text-decoration: none; }
@@ -616,7 +616,7 @@
 }
 
 .next-tool-card:hover {
-    box-shadow: 0 10px 22px rgb(91 91 214 / 10%);
+    box-shadow: 0 10px 22px rgb(dc 26 26 / 10%);
     transform: translateY(-1px);
 }
 
@@ -755,7 +755,7 @@
 .structured-field select:focus,
 .save-search-form input:focus {
     border-color: var(--color-primary);
-    box-shadow: 0 0 0 4px rgb(91 91 214 / 10%);
+    box-shadow: 0 0 0 4px rgb(dc 26 26 / 10%);
     outline: 0;
 }
 
@@ -1200,7 +1200,7 @@ a {
 }
 
 :focus-visible {
-    outline: 3px solid rgb(91 91 214 / 35%);
+    outline: 3px solid rgb(dc 26 26 / 35%);
     outline-offset: 3px;
 }
 
@@ -1293,6 +1293,26 @@ a {
     letter-spacing: -0.02em;
 }
 
+.lab-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #fff;
+    vertical-align: middle;
+    margin-left: 4px;
+}
+
+.lab-badge.blue {
+    background: var(--color-primary);
+}
+
+.lab-badge.red {
+    background: var(--color-primary);
+}
+
 .brand-caption {
     margin-top: 1px;
     color: var(--color-soft);
@@ -1359,7 +1379,7 @@ a {
 }
 
 .navigation-item.is-active .nav-badge {
-    background: rgb(91 91 214 / 12%);
+    background: rgb(dc 26 26 / 12%);
     color: var(--color-primary-dark);
 }
 
@@ -1399,7 +1419,7 @@ a {
     height: 7px;
     border-radius: 50%;
     background: var(--color-primary);
-    box-shadow: 0 0 0 4px rgb(91 91 214 / 10%);
+    box-shadow: 0 0 0 4px rgb(dc 26 26 / 10%);
 }
 
 .page-header h1 {
@@ -1564,9 +1584,9 @@ a {
 }
 
 .notes-search:focus-within {
-    border-color: rgb(91 91 214 / 45%);
+    border-color: rgb(dc 26 26 / 45%);
     background: var(--color-surface);
-    box-shadow: 0 0 0 4px rgb(91 91 214 / 8%);
+    box-shadow: 0 0 0 4px rgb(dc 26 26 / 8%);
 }
 
 .notes-search .app-icon {
@@ -1672,7 +1692,7 @@ a {
 
 .note-card:focus-within {
     border-color: var(--color-primary);
-    box-shadow: 0 0 0 4px rgb(91 91 214 / 10%);
+    box-shadow: 0 0 0 4px rgb(dc 26 26 / 10%);
 }
 
 .note-card-open {
@@ -2182,8 +2202,8 @@ a {
 .field-group input:focus,
 .field-group textarea:focus,
 .field-group select:focus {
-    border-color: rgb(91 91 214 / 55%);
-    box-shadow: 0 0 0 4px rgb(91 91 214 / 9%);
+    border-color: rgb(dc 26 26 / 55%);
+    box-shadow: 0 0 0 4px rgb(dc 26 26 / 9%);
 }
 
 .field-group input:disabled,
@@ -2256,8 +2276,8 @@ a {
 }
 
 .note-sharing-option:has(input:checked) {
-    border-color: rgb(91 91 214 / 35%);
-    background: rgb(91 91 214 / 7%);
+    border-color: rgb(dc 26 26 / 35%);
+    background: rgb(dc 26 26 / 7%);
 }
 
 .note-sharing-option:has(input:disabled) {
@@ -2654,7 +2674,7 @@ a {
 
 .url-input-row input:focus {
     border-color: var(--color-primary);
-    box-shadow: 0 0 0 4px rgb(91 91 214 / 10%);
+    box-shadow: 0 0 0 4px rgb(dc 26 26 / 10%);
     outline: 0;
 }
 
@@ -3193,13 +3213,13 @@ a {
 }
 
 .source-option input:checked + .source-option-body {
-    border-color: rgb(91 91 214 / 55%);
+    border-color: rgb(dc 26 26 / 55%);
     background: #f7f7ff;
-    box-shadow: 0 0 0 3px rgb(91 91 214 / 8%);
+    box-shadow: 0 0 0 3px rgb(dc 26 26 / 8%);
 }
 
 .source-option input:focus-visible + .source-option-body {
-    outline: 3px solid rgb(91 91 214 / 30%);
+    outline: 3px solid rgb(dc 26 26 / 30%);
     outline-offset: 2px;
 }
 
@@ -3306,9 +3326,9 @@ a {
 }
 
 .prompt-field textarea:focus {
-    border-color: rgb(91 91 214 / 55%);
+    border-color: rgb(dc 26 26 / 55%);
     background: var(--color-surface);
-    box-shadow: 0 0 0 4px rgb(91 91 214 / 8%);
+    box-shadow: 0 0 0 4px rgb(dc 26 26 / 8%);
 }
 
 .prompt-field textarea:disabled {
@@ -3397,8 +3417,8 @@ a {
 }
 
 .chat-composer-shell:focus-within {
-    border-color: rgb(91 91 214 / 45%);
-    box-shadow: 0 16px 38px rgb(31 38 67 / 12%), 0 0 0 3px rgb(91 91 214 / 7%);
+    border-color: rgb(dc 26 26 / 45%);
+    box-shadow: 0 16px 38px rgb(31 38 67 / 12%), 0 0 0 3px rgb(dc 26 26 / 7%);
 }
 
 .chat-composer-shell .prompt-field {
@@ -3698,7 +3718,7 @@ a {
     border-radius: 12px;
     background: linear-gradient(145deg, var(--color-primary), #7775eb);
     color: #fff;
-    box-shadow: 0 8px 18px rgb(91 91 214 / 22%);
+    box-shadow: 0 8px 18px rgb(dc 26 26 / 22%);
 }
 
 .conversation-orb .app-icon {
@@ -3748,7 +3768,7 @@ a {
     border-radius: 18px 18px 4px 18px;
     background: linear-gradient(145deg, var(--color-primary), #6967dc);
     color: #fff;
-    box-shadow: 0 10px 24px rgb(91 91 214 / 18%);
+    box-shadow: 0 10px 24px rgb(dc 26 26 / 18%);
 }
 
 .chat-user-bubble > span {
@@ -3847,7 +3867,7 @@ a {
 @keyframes soft-pulse {
     50% {
         transform: scale(1.05);
-        box-shadow: 0 0 0 10px rgb(91 91 214 / 5%);
+        box-shadow: 0 0 0 10px rgb(dc 26 26 / 5%);
     }
 }
 
@@ -3942,7 +3962,7 @@ a {
     border-radius: 50%;
     background: linear-gradient(145deg, var(--color-primary), #7775eb);
     color: #fff;
-    box-shadow: 0 8px 18px rgb(91 91 214 / 18%);
+    box-shadow: 0 8px 18px rgb(dc 26 26 / 18%);
 }
 
 .chat-assistant-avatar .app-icon {
@@ -4025,7 +4045,7 @@ a {
 }
 
 .generated-output:focus-visible {
-    outline: 2px solid rgb(91 91 214 / 35%);
+    outline: 2px solid rgb(dc 26 26 / 35%);
     outline-offset: 4px;
 }
 
@@ -4231,8 +4251,8 @@ a {
 .history-item:hover,
 .history-item:focus-visible,
 .history-item.is-selected {
-    border-color: rgb(91 91 214 / 48%);
-    box-shadow: 0 10px 24px rgb(91 91 214 / 9%);
+    border-color: rgb(dc 26 26 / 48%);
+    box-shadow: 0 10px 24px rgb(dc 26 26 / 9%);
     transform: translateY(-1px);
 }
 
@@ -4806,8 +4826,8 @@ a {
 }
 
 .ai-filter-save-form input:focus {
-    border-color: rgb(91 91 214 / 50%);
-    box-shadow: 0 0 0 3px rgb(91 91 214 / 8%);
+    border-color: rgb(dc 26 26 / 50%);
+    box-shadow: 0 0 0 3px rgb(dc 26 26 / 8%);
 }
 
 @media (max-width: 767.98px) {
