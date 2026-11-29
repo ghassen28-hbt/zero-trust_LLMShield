@@ -111,6 +111,15 @@
 .member-role { padding: 6px 10px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-primary-dark); font-size: 10px; font-weight: 750; white-space: nowrap; }
 .member-role.is-inactive { background: var(--color-danger-soft); color: var(--color-danger); }
 
+.sidebar-logout {
+    margin-top: auto;
+    padding: 8px 0;
+}
+
+.logout-button {
+    color: var(--color-danger, #c63f52);
+}
+
 .sidebar-current-user {
     display: flex;
     align-items: center;
