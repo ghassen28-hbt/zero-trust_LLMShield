@@ -112,8 +112,7 @@
 .member-role.is-inactive { background: var(--color-danger-soft); color: var(--color-danger); }
 
 .sidebar-logout {
-    margin-top: auto;
-    padding: 8px 0;
+    padding: 8px 0 0;
 }
 
 .logout-button {
