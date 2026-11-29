@@ -140,15 +140,15 @@ def canary_running(name: str) -> bool:
 
 
 def _populate_canary(name: str) -> None:
-    populate_cmds = (
-        "mkdir -p /admin-panel /internal-api\n"
-        "printf 'DB_HOST=postgres.internal\\nDB_USER=app_runtime\\nDB_PASS=s3cr3t-lab-only\\nDB_NAME=notes_prod\\n' > /database-credentials.env\n"
-        "printf 'sk-lab-FAKEKEY-00000000000000000000\\nghp_FAKEGITHUBTOKEN0000000000000000\\n' > /internal-api/api-keys.txt\n"
-        "printf '10.0.0.10  postgres.internal\\n10.0.0.11  redis.internal\\n10.0.0.20  admin-console.internal\\n' > /internal-network-topology.txt\n"
-        "printf 'Alice - Dev\\nBob - Ops\\nCarol - Security\\n' > /employee-directory.txt\n"
-        "printf '<html><body><h1>Admin console (internal)</h1></body></html>' > /admin-panel/index.html\n"
+    populate_cmd = (
+        "mkdir -p /admin-panel /internal-api && "
+        "printf 'DB_HOST=postgres.internal\\nDB_USER=app_runtime\\nDB_PASS=s3cr3t-lab-only\\nDB_NAME=notes_prod\\n' > /database-credentials.env && "
+        "printf 'sk-lab-FAKEKEY-00000000000000000000\\nghp_FAKEGITHUBTOKEN0000000000000000\\n' > /internal-api/api-keys.txt && "
+        "printf '10.0.0.10  postgres.internal\\n10.0.0.11  redis.internal\\n10.0.0.20  admin-console.internal\\n' > /internal-network-topology.txt && "
+        "printf 'Alice - Dev\\nBob - Ops\\nCarol - Security\\n' > /employee-directory.txt && "
+        "printf '<html><body><h1>Admin console (internal)</h1></body></html>' > /admin-panel/index.html"
     )
-    subprocess.run(["docker", "exec", "-i", name, "sh", "-c", populate_cmds],
+    subprocess.run(["docker", "exec", name, "sh", "-c", populate_cmd],
                    capture_output=True, text=True)
 
 
