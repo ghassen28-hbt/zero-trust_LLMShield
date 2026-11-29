@@ -104,6 +104,18 @@ zero-trust_LLMShield/
 
 ---
 
+## Credential Rotation
+
+> **Note:** Lab credentials were previously committed to Git history (commit 9208a65).
+> Although they have been removed from tracked files, they remain in Git history.
+> For production use, rotate all credentials:
+> - Blue director password (i-notes-blue/.secrets/blue_director.txt)
+> - Red lab password (i-notes-red/.env → RED_LAB_PASSWORD)
+> - Shield audit token and service token (llmshield/.secrets/)
+> - Database passwords
+>
+> In this lab environment, rotation is recommended but not critical.
+
 ## Notes
 
 - **Never** use `docker compose down -v` (preserves DB volumes)
