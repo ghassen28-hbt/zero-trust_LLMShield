@@ -61,6 +61,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+class NoCacheStaticMiddleware(BaseHTTPMiddleware):
+    """Force browsers to revalidate static assets (avoids stale JS/CSS)."""
+
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+        return response
+
+
+app.add_middleware(NoCacheStaticMiddleware)
 app.mount("/static", StaticFiles(directory=PROJECT_ROOT / "static"), name="static")
 app.include_router(web_router)
 app.include_router(auth_router)
