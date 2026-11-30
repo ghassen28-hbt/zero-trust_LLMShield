@@ -1734,10 +1734,12 @@ a {
 
 .note-id-badge {
     padding: 5px 8px;
-    background: var(--color-surface-subtle, #f1f5f9);
-    color: var(--color-muted, #64748b);
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #dc2626;
     font-family: monospace;
-    font-weight: 700;
+    font-weight: 800;
+    font-size: 11px;
 }
 
 .note-card time {
