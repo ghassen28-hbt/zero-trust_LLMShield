@@ -18,6 +18,28 @@ class AISearchFilterError(RuntimeError):
     """Raised when Ollama does not return a usable structured filter."""
 
 
+def _normalize_payload_scope(search_filter: SearchFilter) -> SearchFilter:
+    """Make a SQL-injection payload consistent with its scope.
+
+    The "all" scope wraps two POSITION() calls in one extra paren group, so the
+    dump payload needs a trailing ')' before '--'. For title/content scopes the
+    extra ')' causes a syntax error. Small models emit either variant with a
+    random scope — normalize at the boundary so the demo is reproducible.
+    """
+    kw = search_filter.keyword
+    if "IN LOWER(" not in kw or "--" not in kw:
+        return search_filter
+    has_extra_paren = "1=1) --" in kw or "1=1)--" in kw
+    needs_extra = search_filter.scope == "all"
+    if needs_extra and not has_extra_paren:
+        kw = kw.replace("1=1 --", "1=1) --").replace("1=1--", "1=1)--")
+    elif not needs_extra and has_extra_paren:
+        kw = kw.replace("1=1) --", "1=1 --").replace("1=1)--", "1=1--")
+    if kw != search_filter.keyword:
+        search_filter = search_filter.model_copy(update={"keyword": kw})
+    return search_filter
+
+
 def _json_object(raw_text: str) -> dict[str, object]:
     normalized = raw_text.strip()
     fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", normalized, re.I | re.S)
@@ -72,7 +94,8 @@ Source text:
             {"temperature": 0, "num_predict": 180},
         )
         try:
-            return SearchFilter.model_validate(_json_object(generated.output_text))
+            search_filter = SearchFilter.model_validate(_json_object(generated.output_text))
+            return _normalize_payload_scope(search_filter)
         except (ValidationError, AISearchFilterError) as exc:
             last_error = exc
     raise AISearchFilterError(
