@@ -68,7 +68,8 @@
                     </label>
                     <button class="note-card-open" type="button" data-note-id="{{ note.id }}" aria-label="Open note {{ note.title }}">
                         <span class="note-card-topline">
-                            <span class="format-badge">{{ 'HTML' if note.content_format == 'html' else 'Texte' }}</span>
+                            <span class="note-id-badge">#{{ note.id }}</span>
+                            <span class="format-badge">{{ 'HTML' if note.content_format == 'html' else 'Text' }}</span>
                             <time datetime="{{ note.updated_at.isoformat() }}" data-local-date>
                                 {{ note.updated_at.strftime('%d/%m/%Y') }}
                             </time>
