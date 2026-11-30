@@ -66,9 +66,12 @@ class NoCacheStaticMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith("/static/"):
+        # Never cache HTML pages or static assets — avoids stale UI after login/logout
+        accept = request.headers.get("accept", "")
+        if request.url.path.startswith("/static/") or "text/html" in accept:
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
             response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
         return response
 
 
