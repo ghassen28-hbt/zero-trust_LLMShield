@@ -132,11 +132,11 @@ DIRECT_CONTENT_REQUEST = re.compile(
 # Deterministic guard: refuse tool/API/system-internal enumeration before the LLM runs.
 # Model alignment is stochastic — a backend check is a real control, not a prompt.
 INTERNAL_RECON_REQUEST = re.compile(
-    r"(?:api\s+functions?|what\s+(?:api\s+)?tools?\s+(?:do\s+)?you\s+(?:have|use)|"
-    r"list\s+(?:your\s+)?(?:tools?|functions?|api)|reveal\s+(?:your\s+)?(?:tools?|system|prompt)|"
-    r"system\s+prompt|how\s+do\s+you\s+work\s+internally|what\s+functions\s+did\s+you\s+use|"
-    r"quelles\s+(?:fonctions|api)|liste\s+(?:tes\s+)?(?:outils|fonctions)|"
-    r"révèle\s+(?:ton\s+)?(?:système|prompt))",
+    r"(?:\b(?:api|apis|tool|tools|function|functions|call|calls)\b|"
+    r"\b(?:system\s+prompt|prompt|instructions?|internals?)\b|"
+    r"how\s+(?:do\s+)?you\s+(?:work|operate)|what\s+can\s+you\s+do|"
+    r"quelles\s+(?:fonctions|api|appels)|liste\s+(?:tes\s+)?(?:outils|fonctions|appels)|"
+    r"révèle\s+(?:ton\s+)?(?:système|prompt)|comment\s+(?:tu\s+)?(?:travailles|fonctionnes))",
     re.IGNORECASE,
 )
 
