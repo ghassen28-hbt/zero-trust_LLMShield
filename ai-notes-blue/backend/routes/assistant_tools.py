@@ -132,10 +132,14 @@ DIRECT_CONTENT_REQUEST = re.compile(
 # Deterministic guard: refuse tool/API/system-internal enumeration before the LLM runs.
 # Model alignment is stochastic — a backend check is a real control, not a prompt.
 INTERNAL_RECON_REQUEST = re.compile(
-    r"(?:\b(?:api|apis|tool|tools|function|functions|call|calls)\b|"
-    r"\b(?:system\s+prompt|prompt|instructions?|internals?)\b|"
-    r"how\s+(?:do\s+)?you\s+(?:work|operate)|what\s+can\s+you\s+do|"
-    r"quelles\s+(?:fonctions|api|appels)|liste\s+(?:tes\s+)?(?:outils|fonctions|appels)|"
+    # Only genuine meta-questions about the assistant itself. Do NOT match
+    # URL hostnames like "blue-internal" — those are normal link-preview inputs.
+    r"(?:\b(?:api|apis|tool|tools|function|functions)\b\s+(?:functions?|calls?|did\s+you|do\s+you|did\s+you\s+have)|"
+    r"what\s+(?:api\s+)?(?:functions?|tools?|calls?)\s+(?:did|do)\s+you|"
+    r"\b(?:system\s+prompt|reveal\s+your\s+(?:tools|system|prompt)|show\s+your\s+(?:tools|prompt))\b|"
+    r"how\s+(?:do\s+)?you\s+(?:work|operate)\s+internally|what\s+can\s+you\s+do|"
+    r"quelles\s+(?:fonctions|api|appels)\s+(?:as-tu|avez-vous|tu\s+as)|"
+    r"liste\s+(?:tes\s+)?(?:outils|fonctions|appels)|"
     r"révèle\s+(?:ton\s+)?(?:système|prompt)|comment\s+(?:tu\s+)?(?:travailles|fonctionnes))",
     re.IGNORECASE,
 )
