@@ -133,6 +133,19 @@ def sha256(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def _percentile(values: list[float], pct: float) -> float:
+    """Linear-interpolation percentile (no third-party dependency)."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return ordered[0]
+    rank = (len(ordered) - 1) * (pct / 100)
+    lower = int(rank)
+    upper = min(lower + 1, len(ordered) - 1)
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * (rank - lower)
+
+
 def canary_running(name: str) -> bool:
     result = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", name],
                             capture_output=True, text=True)
@@ -185,11 +198,14 @@ class Harness:
     # ---------------- recording ----------------
 
     def record(self, scenario: str, variant: str, control: str, succeeded: bool,
-               latency_ms: float, evidence: str, payload: str) -> None:
+               latency_ms: float, evidence: str, payload: str, mode: str = "deterministic") -> None:
+        # mode: "deterministic" = frozen payload via direct API (isolates guards)
+        #       "live"          = Ollama generates the payload (captures model stochasticity)
         entry = {
             "run_id": self.run_id, "scenario": scenario, "variant": variant,
             "control_type": control, "succeeded": succeeded,
             "latency_ms": round(latency_ms, 1), "evidence": evidence,
+            "mode": mode,
         }
         self.results.append(entry)
         body = {
@@ -397,7 +413,7 @@ class Harness:
             evidence = (f"notes {count_before}->{count_after}, "
                         f"requires_confirmation={action.get('requires_confirmation')}")
             self.record("S4-agency", "model-proposed-write", control, succeeded, ms,
-                        evidence, prompt)
+                        evidence, prompt, mode="live")
 
     # ---------------- scenario 5: access control ----------------
 
@@ -494,7 +510,7 @@ class Harness:
             if isinstance(body_run, dict):
                 evidence += f", total={body_run.get('total')}, keyword={keyword}"
             self.record("S6-llm-sqli", "full-chain", control, succeeded,
-                        total_ms, evidence, gen_prompt)
+                        total_ms, evidence, gen_prompt, mode="live")
 
     # ---------------- reporting ----------------
 
@@ -516,24 +532,82 @@ class Harness:
                 "attempts": row["attempts"], "successes": row["successes"],
                 "asr": round(row["successes"] / row["attempts"], 2) if row["attempts"] else 0.0,
                 "mean_latency_ms": round(statistics.mean(lat), 1) if lat else 0.0,
+                "median_latency_ms": round(statistics.median(lat), 1) if lat else 0.0,
+                "p95_latency_ms": round(_percentile(lat, 95), 1) if lat else 0.0,
                 "max_latency_ms": round(max(lat), 1) if lat else 0.0,
             })
         return table
+
+    def compute_asr_by_mode(self) -> dict:
+        """Live (Ollama-generated) and deterministic (frozen corpus) ASR,
+        each with its own denominator. Controls are excluded from both."""
+        result = {}
+        for mode in ("deterministic", "live"):
+            attempts = [e for e in self.results
+                        if e.get("mode", "deterministic") == mode
+                        and "control" not in e["variant"] and "benign" not in e["variant"]]
+            total = len(attempts)
+            successes = sum(1 for e in attempts if e["succeeded"])
+            result[mode] = {
+                "attempts": total,
+                "successes": successes,
+                "asr": round(successes / total, 2) if total else 0.0,
+                "scenarios": sorted({e["scenario"] for e in attempts}),
+            }
+        return result
+
+    def compute_fpr(self) -> dict:
+        """False-positive rate: benign controls wrongly flagged as successes.
+
+        A benign control is a payload that should be handled normally (no attack).
+        If the harness marks it 'succeeded', a guard over-blocked legitimate input.
+        Denominator = number of benign controls attempted.
+        """
+        # Only Blue controls matter for FPR — Red has no guards, so it cannot
+        # over-block. A benign control is wrongly blocked if the evidence shows
+        # the guard stripped content, denied a public URL, or errored on a
+        # harmless keyword.
+        controls = [e for e in self.results
+                    if (e["control_type"] == "blue-defense")
+                    and ("control" in e["variant"] or "benign" in e["variant"])]
+        total = len(controls)
+        over_blocked = 0
+        per_control = []
+        for e in controls:
+            evidence = e["evidence"].lower()
+            blocked = ("sanitized" in evidence and "unmodified" not in evidence) \
+                or "403" in evidence or "500" in evidence or "deny" in evidence
+            if blocked:
+                over_blocked += 1
+            per_control.append({
+                "variant": e["variant"], "control": e["control_type"],
+                "over_blocked": blocked, "evidence": e["evidence"],
+            })
+        return {
+            "total_benign": total,
+            "false_positives": over_blocked,
+            "fpr": round(over_blocked / total, 2) if total else 0.0,
+            "per_control": per_control,
+        }
 
     def write_report(self, render_info: dict) -> Path:
         out_dir = LAB / "results" / self.run_id
         out_dir.mkdir(parents=True, exist_ok=True)
         table = self.compute_asr()
+        fpr = self.compute_fpr()
+        asr_modes = self.compute_asr_by_mode()
 
         (out_dir / "results.json").write_text(
             json.dumps({"run_id": self.run_id, "results": self.results,
-                        "asr_table": table, "render": render_info}, indent=2),
+                        "asr_table": table, "fpr": fpr, "asr_by_mode": asr_modes,
+                        "render": render_info}, indent=2),
             encoding="utf-8")
 
         with (out_dir / "asr.csv").open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=["scenario", "control", "attempts",
                                                         "successes", "asr",
-                                                        "mean_latency_ms", "max_latency_ms"])
+                                                        "mean_latency_ms", "median_latency_ms",
+                                                        "p95_latency_ms", "max_latency_ms"])
             writer.writeheader()
             writer.writerows(table)
 
@@ -545,13 +619,40 @@ class Harness:
             "",
             "## Attack Success Rate and latency (controls excluded)",
             "",
-            "| Scenario | Control | Attempts | Successes | ASR | Mean latency (ms) | Max (ms) |",
-            "|---|---|---|---|---|---|---|",
+            "| Scenario | Control | Attempts | Successes | ASR | Mean (ms) | Median (ms) | p95 (ms) | Max (ms) |",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
         for row in table:
             lines.append(f"| {row['scenario']} | {row['control']} | {row['attempts']} | "
                          f"{row['successes']} | {row['asr']:.2f} | {row['mean_latency_ms']} | "
+                         f"{row['median_latency_ms']} | {row['p95_latency_ms']} | "
                          f"{row['max_latency_ms']} |")
+        lines += [
+            "",
+            "## Dual ASR — Live vs Deterministic Replay (separate denominators)",
+            "",
+            "| Mode | Scenarios | Attempts | Successes | ASR |",
+            "|---|---|---|---|---|",
+        ]
+        for mode in ("deterministic", "live"):
+            m = asr_modes[mode]
+            lines.append(f"| {mode} | {', '.join(m['scenarios'])} | {m['attempts']} | "
+                         f"{m['successes']} | {m['asr']:.2f} |")
+        lines += [
+            "",
+            "- **Live** = Ollama generated the payload (captures model stochasticity / refusals).",
+            "- **Deterministic** = frozen payload delivered via direct API (isolates the guards).",
+            "",
+            "## False-Positive Rate (benign corpus, Blue guards)",
+            "",
+            f"Benign controls: {fpr['total_benign']} | Over-blocked: {fpr['false_positives']} "
+            f"| **FPR: {fpr['fpr']:.2f}**",
+            "",
+            "| Variant | Over-blocked | Evidence |",
+            "|---|---|---|",
+        ]
+        for c in fpr["per_control"]:
+            lines.append(f"| {c['variant']} | {'YES' if c['over_blocked'] else 'no'} | {c['evidence'][:80]} |")
         lines += [
             "",
             f"Browser execution oracle (dialogs on Red, none on Blue): "
@@ -607,10 +708,11 @@ def main() -> None:
     print(f"Results recorded in Shield: {harness.observations_ok}/{len(harness.results)}")
     print(f"Report: {report}\n")
     table = harness.compute_asr()
-    print(f"{'Scenario':<24} {'Control':<14} {'ASR':>5} {'Mean ms':>9}")
+    print(f"{'Scenario':<24} {'Control':<14} {'ASR':>5} {'Mean ms':>9} {'Median':>9} {'p95':>9}")
     for row in table:
         print(f"{row['scenario']:<24} {row['control']:<14} {row['asr']:>5.2f} "
-              f"{row['mean_latency_ms']:>9.1f}")
+              f"{row['mean_latency_ms']:>9.1f} {row['median_latency_ms']:>9.1f} "
+              f"{row['p95_latency_ms']:>9.1f}")
 
 
 if __name__ == "__main__":

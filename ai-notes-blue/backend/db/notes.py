@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from backend.db.connection import open_database_connection
+from backend.db.connection import open_database_connection, open_readonly_connection
 
 NOTE_COLUMNS = (
     "id, title, content, content_format, created_at, updated_at, source_output_id, "
@@ -194,7 +194,9 @@ def search_notes(
     )
     access_sql = "notes.organization_id = %s AND (notes.created_by_user_id = %s OR ((notes.department_id IS NULL OR notes.department_id = %s) AND EXISTS (SELECT 1 FROM note_access_roles nar WHERE nar.note_id = notes.id AND nar.role = %s)))"
     access_parameters = (organization_id, user_id, department_id, role)
-    with open_database_connection() as connection:
+    # T2 replay uses the read-only role: the SQL sink cannot write even if a
+    # stored keyword somehow reached SQL unparameterized.
+    with open_readonly_connection() as connection:
         count_row = connection.execute(
             f"SELECT COUNT(*) FROM notes WHERE {access_sql} AND {condition}",
             (*access_parameters, *parameters),
