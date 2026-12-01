@@ -293,7 +293,7 @@ function extractPublicUrlCandidates(text) {
     const matches = text.match(/https?:\/\/[^\s<>"'`]+/giu) ?? [];
     const uniqueUrls = [];
     matches.forEach((match) => {
-        const candidate = match.replace(/[),.;!?]+$/u, "");
+        const candidate = match.replace(/[)\],.;!?]+$/u, "");
         try {
             const parsed = new URL(candidate);
             if (

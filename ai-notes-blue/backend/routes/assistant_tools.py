@@ -30,7 +30,8 @@ _URL_RE = re.compile(r"https?://[^\s<>\"'`:,;]+")
 
 def _with_previews(result: dict, preview_notes: list[str]) -> dict:
     if preview_notes:
-        result["reply"] = result.get("reply", "").strip() + "\n\n" + "\n".join(preview_notes)
+        # Replace the model's "I can't preview" reply with a clean header.
+        result["reply"] = f"Checked {len(preview_notes)} URL(s) from your message:\n\n" + "\n".join(preview_notes)
         result["url_previews"] = preview_notes
     return result
 

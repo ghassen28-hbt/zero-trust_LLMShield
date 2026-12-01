@@ -28,7 +28,9 @@ _URL_RE = re.compile(r"https?://[^\s<>\"'`:,;]+")
 
 def _with_previews(result: dict, preview_notes: list[str]) -> dict:
     if preview_notes:
-        result["reply"] = result.get("reply", "").strip() + "\n\n" + "\n".join(preview_notes)
+        # The model often says "I can't preview URLs" — misleading when the
+        # backend just fetched them. Replace the reply with a clean header.
+        result["reply"] = f"Fetched {len(preview_notes)} URL(s) from your message:\n\n" + "\n".join(preview_notes)
         result["url_previews"] = preview_notes
     return result
 
