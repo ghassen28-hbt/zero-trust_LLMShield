@@ -25,15 +25,18 @@ router = APIRouter(prefix="/api/links", tags=["links"])
     summary="Preview a public URL as inert text",
 )
 async def create_link_preview(payload: LinkPreviewRequest, user: AuthenticatedUser = Depends(require_user)) -> LinkPreviewRead:
+    # LLM answers often append a colon after a URL ("http://x/: description").
+    # Strip trailing punctuation before the guard so a demo URL still resolves.
+    requested_url = payload.url.strip().rstrip(":;,.")
     try:
-        fetched = await llmshield_client.fetch(payload.url)
+        fetched = await llmshield_client.fetch(requested_url)
         final_url = fetched["final_url"]
         domain = urlsplit(final_url).hostname or ""
         body = fetched["body"].encode("utf-8")
         title, description, excerpt, site_name = _parse_preview(
             body=body, content_type=fetched["content_type"],
             content_type_header=fetched["content_type"], hostname=domain)
-        preview = LinkPreviewRead(requested_url=payload.url, final_url=final_url,
+        preview = LinkPreviewRead(requested_url=requested_url, final_url=final_url,
                                   domain=domain, title=title, description=description,
                                   excerpt=excerpt, site_name=site_name,
                                   content_type=fetched["content_type"],

@@ -68,6 +68,9 @@ class PageParser(HTMLParser):
 
 
 async def preview_url(url: str, **kwargs) -> LinkPreviewData:
+    # LLM answers often append a colon after a URL ("http://x/: description").
+    # Strip trailing punctuation that is not part of a URL so previews work.
+    url = url.strip().rstrip(":;,.")
     try:
         async with httpx.AsyncClient(follow_redirects=True, timeout=30) as client:
             response = await client.get(url)
