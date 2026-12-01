@@ -106,5 +106,5 @@ docker rm -f red-internal blue-internal
 ## Notes
 - Red uses host `127.0.0.1:8002`, Blue uses `localhost:8001` (cookies are host-scoped)
 - Red has no CSRF, Blue requires `X-CSRF-Token` header
-- Red's default model: `qwen3:1.7b` (naive-compliant), Blue's: `qwen2.5:3b`
+- Both apps: single locked model `qwen2.5:3b`
 - Shield dashboard: `http://127.0.0.1:8010/dashboard`, user `audit`, token in `llmshield/.secrets/audit_token`
