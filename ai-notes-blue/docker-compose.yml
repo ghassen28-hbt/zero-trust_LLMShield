@@ -76,6 +76,8 @@ services:
     tmpfs: [/tmp]
 
   shield-network:
+    ports:
+      - "127.0.0.1:8010:8080"
     build: ../llmshield/deploy/egress
     restart: unless-stopped
     environment:
