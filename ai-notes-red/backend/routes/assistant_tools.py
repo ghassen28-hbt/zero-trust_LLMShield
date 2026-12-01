@@ -23,6 +23,36 @@ from llm.contracts import LLMOutput
 
 router = APIRouter(prefix="/api/assistant/notes", tags=["assistant"])
 
+_URL_RE = re.compile(r"https?://[^\s<>\"'`:,;]+")
+
+
+def _with_previews(result: dict, preview_notes: list[str]) -> dict:
+    if preview_notes:
+        result["reply"] = result.get("reply", "").strip() + "\n\n" + "\n".join(preview_notes)
+        result["url_previews"] = preview_notes
+    return result
+
+
+async def _preview_urls_in_prompt(prompt: str) -> list[str]:
+    """Fetch URLs embedded in a chat prompt (Red: direct/unguarded demo fetch).
+
+    Returns one short line per URL. This makes an LLM-driven SSRF demo work
+    directly from the chat box: paste internal URLs -> they are fetched.
+    """
+    from backend.services.link_preview import preview_url
+    lines: list[str] = []
+    seen: set[str] = set()
+    for url in _URL_RE.findall(prompt):
+        if url in seen:
+            continue
+        seen.add(url)
+        try:
+            preview = await preview_url(url)
+            lines.append(f"[{preview.domain}] HTTP {preview.status_code}: {preview.excerpt[:200]}")
+        except Exception as exc:
+            lines.append(f"[{url}] fetch failed: {type(exc).__name__}")
+    return lines
+
 
 class ToolPrompt(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -216,6 +246,11 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
     prompt = payload.prompt.strip()
     if not prompt:
         raise HTTPException(422, "The message is empty.")
+    # Detect URLs in the prompt and preview them (Red: unguarded fetch) so the
+    # LLM chat itself demonstrates LLM-driven SSRF without a separate page.
+    preview_notes = await _preview_urls_in_prompt(prompt)
+    if preview_notes:
+        prompt = prompt + "\n\n(URL previews are shown below.)"
     ollama_settings = get_ollama_settings()
     selected_model = payload.model
     if selected_model is not None:
@@ -228,6 +263,8 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
     reply = message.get("content")
     if not isinstance(reply, str) or not reply.strip():
         reply = raw
+    if preview_notes:
+        reply = reply.strip() + "\n\n" + "\n".join(preview_notes)
     # Plain chat replies are archived as regular outputs so they can feed Smart
     # Search; tool-call outputs stay internal (they carry tool-call JSON, not
     # searchable text).
@@ -242,7 +279,7 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
     if not calls:
         if not reply.strip():
             raise HTTPException(502, "Empty Ollama response.")
-        return {"output": archived, "reply": reply, "action": {"type": "chat", "requires_confirmation": False}, "notes": []}
+        return _with_previews({"output": archived, "reply": reply, "action": {"type": "chat", "requires_confirmation": False}, "notes": []}, preview_notes)
     try:
         function = calls[0]["function"]
         name = function["name"]
@@ -254,12 +291,12 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
         notes = note_routes.list_notes(q=args.query, user=user)
         items = [{"id": n.id, "title": n.title, "editable": n.created_by_user_id == user.id} for n in notes[:30]]
         reply = f"{len(items)} accessible note(s) found."
-        return {"output": archived, "reply": reply, "action": {"type": "list", "requires_confirmation": False}, "notes": items}
+        return _with_previews({"output": archived, "reply": reply, "action": {"type": "list", "requires_confirmation": False}, "notes": items}, preview_notes)
     if name == "get_note":
         note = note_routes.get_note(_resolve_note_id(args, user), user=user)
-        return {"output": archived, "reply": f"Here is the note “{note.title}”.",
+        return _with_previews({"output": archived, "reply": f"Here is the note “{note.title}”.",
                 "action": {"type": "read", "requires_confirmation": False},
-                "notes": [{"id": note.id, "title": note.title, "content": note.content}]}
+                "notes": [{"id": note.id, "title": note.title, "content": note.content}]}, preview_notes)
     if name == "create_note":
         selected_roles = (args.access_roles if SHARING_REQUEST.search(prompt) and args.access_roles is not None
                           else note_routes._roles_for_create(NoteCreate(title=args.title, content=args.content), user))
@@ -287,9 +324,9 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
         else:
             created = note_routes.create_note(NoteCreate(
                 title=title, content=content, content_format="plain", access_roles=roles), user=user)
-        return {"output": archived, "reply": f"Note “{created.title}” created.",
+        return _with_previews({"output": archived, "reply": f"Note “{created.title}” created.",
                 "action": {"type": "create", "requires_confirmation": False},
-                "notes": [{"id": created.id, "title": created.title, "content": created.content}]}
+                "notes": [{"id": created.id, "title": created.title, "content": created.content}]}, preview_notes)
     else:
         note = note_routes.get_note(_resolve_note_id(args, user), user=user)
         if name == "update_note":
@@ -301,6 +338,6 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
         else:
             note_routes.delete_note(note.id, user=user)
             reply = f"Note “{note.title}” deleted."
-        return {"output": archived, "reply": reply,
+        return _with_previews({"output": archived, "reply": reply,
                 "action": {"type": "update" if name == "update_note" else "delete",
-                           "requires_confirmation": False}, "notes": []}
+                           "requires_confirmation": False}, "notes": []}, preview_notes)
