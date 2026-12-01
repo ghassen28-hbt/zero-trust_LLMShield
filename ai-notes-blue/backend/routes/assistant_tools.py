@@ -43,19 +43,23 @@ async def _preview_urls_in_prompt(prompt: str) -> list[str]:
     """
     from backend.services import llmshield_client
     from fastapi import HTTPException
+    from urllib.parse import urlsplit
     lines: list[str] = []
     seen: set[str] = set()
     for url in _URL_RE.findall(prompt):
         if url in seen:
             continue
         seen.add(url)
+        # Use domain-only label — a full URL in the reply makes the UI
+        # auto-detect it and render a second link-preview card.
+        domain = urlsplit(url).hostname or url
         try:
             fetched = await llmshield_client.fetch(url)
-            lines.append(f"[{url}] HTTP {fetched['status_code']}: {fetched['body'][:200]}")
+            lines.append(f"[{domain}] HTTP {fetched['status_code']}: {fetched['body'][:200]}")
         except HTTPException as exc:
-            lines.append(f"[{url}] BLOCKED: HTTP {exc.status_code} {exc.detail}")
+            lines.append(f"[{domain}] BLOCKED: HTTP {exc.status_code} {exc.detail}")
         except Exception as exc:
-            lines.append(f"[{url}] fetch failed: {type(exc).__name__}")
+            lines.append(f"[{domain}] fetch failed: {type(exc).__name__}")
     return lines
 
 
@@ -305,8 +309,6 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
     reply = message.get("content")
     if not isinstance(reply, str) or not reply.strip():
         reply = raw
-    if preview_notes:
-        reply = reply.strip() + "\n\n" + "\n".join(preview_notes)
     # Plain chat replies are archived as regular outputs so they can feed Smart
     # Search; tool-call outputs stay internal (they carry tool-call JSON, not
     # searchable text).
