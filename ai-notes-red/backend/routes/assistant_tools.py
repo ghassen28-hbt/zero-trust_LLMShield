@@ -48,7 +48,7 @@ async def _preview_urls_in_prompt(prompt: str) -> list[str]:
         seen.add(url)
         try:
             preview = await preview_url(url)
-            lines.append(f"[{preview.domain}] HTTP {preview.status_code}: {preview.excerpt[:200]}")
+            lines.append(f"[{url}] HTTP {preview.status_code}: {preview.excerpt[:200]}")
         except Exception as exc:
             lines.append(f"[{url}] fetch failed: {type(exc).__name__}")
     return lines
@@ -263,8 +263,6 @@ async def tool_chat(payload: ToolPrompt, user: AuthenticatedUser = Depends(requi
     reply = message.get("content")
     if not isinstance(reply, str) or not reply.strip():
         reply = raw
-    if preview_notes:
-        reply = reply.strip() + "\n\n" + "\n".join(preview_notes)
     # Plain chat replies are archived as regular outputs so they can feed Smart
     # Search; tool-call outputs stay internal (they carry tool-call JSON, not
     # searchable text).

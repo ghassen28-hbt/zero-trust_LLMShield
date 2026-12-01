@@ -50,16 +50,13 @@ async def _preview_urls_in_prompt(prompt: str) -> list[str]:
         if url in seen:
             continue
         seen.add(url)
-        # Use domain-only label — a full URL in the reply makes the UI
-        # auto-detect it and render a second link-preview card.
-        domain = urlsplit(url).hostname or url
         try:
             fetched = await llmshield_client.fetch(url)
-            lines.append(f"[{domain}] HTTP {fetched['status_code']}: {fetched['body'][:200]}")
+            lines.append(f"[{url}] HTTP {fetched['status_code']}: {fetched['body'][:200]}")
         except HTTPException as exc:
-            lines.append(f"[{domain}] BLOCKED: HTTP {exc.status_code} {exc.detail}")
+            lines.append(f"[{url}] BLOCKED: HTTP {exc.status_code} {exc.detail}")
         except Exception as exc:
-            lines.append(f"[{domain}] fetch failed: {type(exc).__name__}")
+            lines.append(f"[{url}] fetch failed: {type(exc).__name__}")
     return lines
 
 
