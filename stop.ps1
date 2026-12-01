@@ -11,6 +11,10 @@ $ErrorActionPreference = "Stop"
 Write-Host "=== AI Notes Red/Blue - shutdown ===" -ForegroundColor White
 & (Join-Path $PSScriptRoot "control.ps1") stop -Mode $Mode
 
+# Stop canary containers
+if ($Mode -in @("red", "both")) { docker rm -f red-internal 2>$null | Out-Null }
+if ($Mode -in @("blue", "both")) { docker rm -f blue-internal 2>$null | Out-Null }
+
 Write-Host ""
 Write-Host "Project stopped. Databases and volumes are intact." -ForegroundColor Green
 Write-Host "Reminder: never add -v to docker compose down on these projects (it deletes the databases)." -ForegroundColor Gray

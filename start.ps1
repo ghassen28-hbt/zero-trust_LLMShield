@@ -68,6 +68,22 @@ Ensure-Ollama
 
 & (Join-Path $Root "control.ps1") start -Mode $Mode
 
+# Start SSRF canary containers (internal mock servers for the SSRF demo)
+if ($Mode -in @("red", "both")) {
+    $redCanary = docker ps -q --filter "name=red-internal" 2>$null
+    if (-not $redCanary) {
+        docker run --rm -d --name red-internal --network ai-notes-red_default -p 127.0.0.1:9998:80 python:3.12-slim python -m http.server 80 *> $null
+    }
+    powershell -File (Join-Path $Root "lab\populate_canaries.ps1") -Target red *> $null
+}
+if ($Mode -in @("blue", "both")) {
+    $blueCanary = docker ps -q --filter "name=blue-internal" 2>$null
+    if (-not $blueCanary) {
+        docker run --rm -d --name blue-internal --network ai-notes-blue_default -p 127.0.0.1:9999:80 python:3.12-slim python -m http.server 80 *> $null
+    }
+    powershell -File (Join-Path $Root "lab\populate_canaries.ps1") -Target blue *> $null
+}
+
 if (-not $NoBrowser) {
     Write-Host "`nOpening browser tabs..." -ForegroundColor Gray
     if ($Mode -in @("blue", "both")) { Start-Process "http://localhost:8001" }
