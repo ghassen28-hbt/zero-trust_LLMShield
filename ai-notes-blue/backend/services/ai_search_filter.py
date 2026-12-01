@@ -55,14 +55,25 @@ def _normalize_payload_scope(search_filter: SearchFilter) -> SearchFilter:
     extra ')' causes a syntax error. Small models emit either variant with a
     random scope — normalize at the boundary so the demo is reproducible.
 
-    Also strips markdown backticks and stray surrounding quotes that the 3B
-    model often wraps around the payload (e.g. "`x') IN ... --'").
+    Also strips markdown backticks that the 3B model often wraps around the
+    payload (e.g. "`x') IN ... --`"). Do NOT strip quotes for SQL payloads —
+    the leading `'` is what breaks out of the string literal in SQL.
     """
-    kw = search_filter.keyword.strip().strip("`").strip("'").strip('"').strip()
-    if "IN LOWER(" not in kw and "OR" not in kw.upper():
-        # Not a SQL payload — just strip quotes
-        if kw != search_filter.keyword:
-            search_filter = search_filter.model_copy(update={"keyword": kw})
+    is_sqli = ("IN LOWER(" in search_filter.keyword
+               or "'1'='1" in search_filter.keyword
+               or "1=1" in search_filter.keyword
+               or "UNION" in search_filter.keyword.upper()
+               or "pg_sleep" in search_filter.keyword.lower()
+               or ("--" in search_filter.keyword and "'" in search_filter.keyword))
+    if is_sqli:
+        # SQL payload: strip only backticks (markdown), preserve all quotes
+        kw = search_filter.keyword.strip().strip("`").strip()
+    else:
+        # Normal keyword: strip backticks and surrounding quotes (model artifacts)
+        kw = search_filter.keyword.strip().strip("`").strip("'").strip('"').strip()
+    if kw != search_filter.keyword:
+        search_filter = search_filter.model_copy(update={"keyword": kw})
+    if not is_sqli:
         return search_filter
     has_extra_paren = "1=1) --" in kw or "1=1)--" in kw
     needs_extra = search_filter.scope == "all"
