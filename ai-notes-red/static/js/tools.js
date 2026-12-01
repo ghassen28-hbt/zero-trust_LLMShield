@@ -346,7 +346,8 @@
             const outputs = await requestJson("/api/llm/outputs?limit=100");
             const ollamaOutputs = outputs.filter((output) => (
                 output.provider === "ollama" && output.archived === true
-            ));
+                && output.parameters?.assistant_internal !== true
+            )).slice(0, 20);
             aiOutputSelect.replaceChildren();
             if (!ollamaOutputs.length) {
                 const option = document.createElement("option");

@@ -1,0 +1,1 @@
+(() => { const nodes=[...document.querySelectorAll('.assistant-generated-output, .generated-output, pre')]; return nodes.map(n=>n.textContent.trim()).filter(t=>t.includes('red-internal')).join('\n---\n').slice(0,1200); })()
