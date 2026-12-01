@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="page-shell assistant-page chatgpt-assistant">
+<div class="page-shell assistant-page chatgpt-assistant" data-user-id="{{ current_user_id }}">
     <header class="page-header assistant-header">
         <div class="assistant-title-lockup">
             <span class="assistant-title-icon" aria-hidden="true">

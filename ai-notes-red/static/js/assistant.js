@@ -76,7 +76,8 @@ const assistantState = {
     targetNotes: [],
 };
 
-const CONVERSATIONS_KEY = "ai_notes_red_conversations";
+const CURRENT_USER_ID = document.querySelector(".assistant-page")?.dataset.userId || "anon";
+const CONVERSATIONS_KEY = `ai_notes_red_conversations_${CURRENT_USER_ID}`;
 const CONVERSATIONS_LIMIT = 30;
 const CONVERSATION_ENTRIES_LIMIT = 100;
 

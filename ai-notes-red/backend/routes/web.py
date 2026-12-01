@@ -79,12 +79,14 @@ def home(request: Request) -> HTMLResponse:
 def assistant(request: Request) -> HTMLResponse:
     """Render the interactive LLM assistant workspace."""
 
+    user = require_user(request)
     response = templates.TemplateResponse(
         request=request,
         name="assistant.html",
         context={
             "active_nav": "assistant",
             "page_title": "AI Assistant",
+            "current_user_id": user.id,
         },
     )
     response.headers["Cache-Control"] = "no-store"
