@@ -2,6 +2,8 @@
 
 **Project 14 · Zero-Trust Validation of LLM Outputs · Master SSI**
 
+**Authors:** [MoKhalilNafati](https://github.com/MoKhalilNafati) and [ghassen28-hbt](https://github.com/ghassen28-hbt)
+
 LLMShield is a local security lab built around two versions of an AI notes app. **Red** is intentionally vulnerable and provides the baseline. **Blue** uses the same local Ollama model (`qwen2.5:3b`) and applies deterministic checks before untrusted content reaches sensitive operations. **LLMShield** is the independent guard and audit service.
 
 > Run this lab locally with synthetic data. Do not expose Red to a shared network or the internet.
