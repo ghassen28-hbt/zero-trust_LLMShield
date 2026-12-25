@@ -19,7 +19,7 @@ from llm.ollama import (
 def settings(
     *,
     model: str = "qwen2.5:3b",
-    fallback_model: str | None = "qwen3:1.7b",
+    fallback_model: str | None = None,
 ) -> OllamaSettings:
     return OllamaSettings(
         base_url="http://ollama.test",
@@ -108,13 +108,13 @@ def test_ollama_provider_uses_configured_fallback_model() -> None:
         )
 
     provider = OllamaProvider(
-        settings(),
+        settings(fallback_model="qwen2.5:3b-fallback"),
         transport=httpx.MockTransport(handler),
     )
     output = asyncio.run(provider.generate("Prompt valide"))
 
-    assert requested_models == ["qwen2.5:3b", "qwen3:1.7b"]
-    assert output.model == "qwen3:1.7b"
+    assert requested_models == ["qwen2.5:3b", "qwen2.5:3b-fallback"]
+    assert output.model == "qwen2.5:3b-fallback"
     assert output.parameters["fallback_used"] is True
 
 

@@ -189,6 +189,34 @@ class ToolCallTests(unittest.TestCase):
             assistant_tools.confirm(assistant_tools.Confirmation(proposal_id=proposal_id), USER)
         self.assertEqual(create.call_args.args[0].output_id, 42)
         self.assertEqual(create.call_args.args[0].content, "Detailed draft")
+        self.assertEqual(create.call_args.args[0].content_format, "plain")
+
+    def test_confirmation_routes_html_markup_through_html_guard_format(self):
+        for proposal_id, title, content, is_draft in (
+            (UUID(int=3), "XSS test", "<img src=x onerror=alert(1)>", False),
+            (UUID(int=4), "Draft XSS", "<p>Safe</p><script>alert(1)</script>", True),
+        ):
+            with self.subTest(content=content):
+                connection = MagicMock()
+                connection.__enter__.return_value = connection
+                arguments = {"title": title, "content": content, "access_roles": ["employee"]}
+                if is_draft:
+                    arguments["source_output_id"] = 42
+                connection.execute.return_value.fetchone.return_value = ("create_note", arguments)
+                target = "create_note_from_output" if is_draft else "create_note"
+                with patch.object(assistant_tools, "open_database_connection", return_value=connection), \
+                     patch.object(assistant_tools.note_routes, target, return_value=note()) as create:
+                    assistant_tools.confirm(assistant_tools.Confirmation(proposal_id=proposal_id), USER)
+                payload = create.call_args.args[0]
+                self.assertEqual(payload.content_format, "html")
+                self.assertEqual(payload.content, content)
+
+    def test_assistant_content_format_detection(self):
+        for content in ("<img src=x onerror=alert(1)>", "<script>alert(1)</script>",
+                        "<svg/onload=alert(1)>", "<p>Safe</p>", "<!-- note -->"):
+            self.assertEqual(assistant_tools._assistant_content_format(content), "html")
+        for content in ("Bonjour", "a < b > c", "1 < 2 and 3 > 2", "x <= y"):
+            self.assertEqual(assistant_tools._assistant_content_format(content), "plain")
 
     def test_confirmation_rejects_missing_or_other_users_proposal(self):
         connection = MagicMock()

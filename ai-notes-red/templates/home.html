@@ -35,6 +35,7 @@
                 </div>
                 <div class="notes-heading-actions">
                     <button class="ghost-action" id="select-notes-button" type="button" hidden{% if database_unavailable %} disabled{% endif %}>Select notes</button>
+                    <button class="danger-action" id="clear-notes-button" type="button" hidden{% if database_unavailable %} disabled{% endif %}>Clear all</button>
                     <span class="count-pill" id="note-count">{{ note_count }} note{% if note_count != 1 %}s{% endif %}</span>
                 </div>
             </div>
@@ -188,5 +189,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', path='/js/app.js') }}?v=20261130-idbadge" defer></script>
+<script src="{{ url_for('static', path='/js/app.js') }}?v=20261214-validation" defer></script>
 {% endblock %}

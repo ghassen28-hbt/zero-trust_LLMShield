@@ -15,9 +15,18 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = $PSScriptRoot
 
-function Ensure-Docker {
+function Test-DockerReady {
+    # Native stderr would terminate the script under $ErrorActionPreference=Stop.
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     docker info *> $null
-    if ($LASTEXITCODE -eq 0) {
+    $ok = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prevEap
+    return $ok
+}
+
+function Ensure-Docker {
+    if (Test-DockerReady) {
         return
     }
     Write-Host "Docker Desktop is not running - starting it..." -ForegroundColor Yellow
@@ -29,8 +38,7 @@ function Ensure-Docker {
     $deadline = (Get-Date).AddSeconds(120)
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 5
-        docker info *> $null
-        if ($LASTEXITCODE -eq 0) {
+        if (Test-DockerReady) {
             Write-Host "Docker engine is ready." -ForegroundColor Green
             return
         }
@@ -67,6 +75,10 @@ Ensure-Docker
 Ensure-Ollama
 
 & (Join-Path $Root "control.ps1") start -Mode $Mode
+
+# Dedicated harness identities: probe notes/searches stay out of the demo users'
+# views (Red renders every visible note with innerHTML -> dialog storm).
+python (Join-Path $Root "lab\harness\setup_accounts.py") --mode $Mode
 
 # Start SSRF canary containers (internal mock servers for the SSRF demo)
 if ($Mode -in @("red", "both")) {

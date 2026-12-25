@@ -142,6 +142,9 @@ services:
     environment:
       LLMSHIELD_AUDIT_PATH: /data/audit.db
       LLMSHIELD_SOURCE_APP: ai-notes-blue
+      # Audit preview bound (chars). 512 = code max; dashboard tables still
+      # ellipsize visually. Older rows were captured at the previous 96 cap.
+      LLMSHIELD_AUDIT_PREVIEW_CHARS: "512"
       LLMSHIELD_SERVICE_TOKEN_FILE: /run/secrets/service_token
       LLMSHIELD_AUDIT_TOKEN_FILE: /run/secrets/audit_token
     secrets:

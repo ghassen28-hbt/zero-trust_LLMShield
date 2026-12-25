@@ -26,6 +26,13 @@ from llm.contracts import LLMOutput
 router = APIRouter(prefix="/api/assistant/notes", tags=["assistant"])
 
 _URL_RE = re.compile(r"https?://[^\s<>\"'`:,;]+")
+# Any tag-like markup (including comments/doctype) must go through the Shield
+# HTML guard instead of being stored as opaque plain text.
+_HTML_MARKUP_RE = re.compile(r"</?[a-zA-Z!][^>]*>")
+
+
+def _assistant_content_format(content: str) -> str:
+    return "html" if _HTML_MARKUP_RE.search(content) else "plain"
 
 
 def _with_previews(result: dict, preview_notes: list[str]) -> dict:
@@ -393,16 +400,17 @@ def confirm(payload: Confirmation, user: AuthenticatedUser = Depends(require_use
             raise HTTPException(404, "Proposal not found or expired.")
         name, arguments = row
         if name == "create_note":
+            content_format = _assistant_content_format(arguments["content"])
             if arguments.get("source_output_id") is not None:
                 note = note_routes.create_note_from_output(NoteFromOutputCreate(
                     output_id=arguments["source_output_id"], title=arguments["title"],
-                    content=arguments["content"], content_format="plain",
+                    content=arguments["content"], content_format=content_format,
                     access_roles=arguments["access_roles"],
                     write_roles=arguments.get("write_roles", [user.role])), user=user)
             else:
                 note = note_routes.create_note(NoteCreate(
                     title=arguments["title"], content=arguments["content"],
-                    content_format="plain", access_roles=arguments["access_roles"],
+                    content_format=content_format, access_roles=arguments["access_roles"],
                     write_roles=arguments.get("write_roles", [user.role])), user=user)
             message = f"Note “{note.title}” has been created."
         else:

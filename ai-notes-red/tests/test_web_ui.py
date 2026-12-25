@@ -57,7 +57,7 @@ def test_home_renders_real_notes_and_escapes_content(client: TestClient) -> None
         assert 'id="notes-search-input"' in home_response.text
         assert 'class="assistant-card dashboard-link-card"' in home_response.text
         assert 'href="/assistant"' in home_response.text
-        assert 'href="/tools#smart-search"' in home_response.text
+        assert 'id="clear-notes-button"' in home_response.text
         assert "Prochainement" not in home_response.text
     finally:
         client.delete(f"/api/notes/{note_id}")
@@ -139,29 +139,20 @@ def test_assistant_page_does_not_require_database(
     assert "private database details" not in response.text
 
 
-def test_smart_tools_page_exposes_explicit_link_preview(
+def test_legacy_tools_redirects_to_smart_search(
     client: TestClient,
 ) -> None:
     response = client.get("/tools")
 
     assert response.status_code == 200
-    assert "Smart Tools" in response.text
-    assert 'id="link-preview-form"' in response.text
-    assert 'id="link-preview-url"' in response.text
-    assert 'id="preview-link-button"' in response.text
-    assert 'id="preview-loading"' in response.text
-    assert 'id="preview-error"' in response.text
-    assert 'id="preview-result"' in response.text
+    assert "Smart Search" in response.text
     assert 'id="structured-search-form"' in response.text
     assert 'id="search-keyword"' in response.text
     assert 'id="search-scope"' in response.text
     assert 'id="search-sort-order"' in response.text
     assert 'id="save-search-form"' in response.text
     assert 'id="saved-search-list"' in response.text
-    assert "SQL paramétré côté serveur" in response.text
-    assert "Protection SSRF active" in response.text
-    assert "example.com" in response.text
-    assert 'aria-current="page"' in response.text
+    assert 'id="run-search-button"' in response.text
     assert "/static/js/tools.js" in response.text
 
 

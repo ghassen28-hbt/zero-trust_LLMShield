@@ -40,7 +40,12 @@ def _note_or_404(note_id: int, user: AuthenticatedUser) -> note_repository.NoteR
 @router.post("", response_model=NoteRead, status_code=status.HTTP_201_CREATED)
 def create_note(payload: NoteCreate, user: AuthenticatedUser = Depends(require_user)) -> NoteRead:
     access_roles = _validate_access_roles(_roles_for_create(payload, user), user)
-    write_roles = _validate_access_roles(payload.write_roles if payload.write_roles else [], user) if payload.write_roles else access_roles
+    # An explicit empty selection means "read-only sharing"; only an omitted
+    # field falls back to "viewers can also edit" for backward compatibility.
+    if "write_roles" in payload.model_fields_set:
+        write_roles = _validate_role_names(payload.write_roles, user)
+    else:
+        write_roles = access_roles
     # write_roles must be subset of access_roles
     write_roles = tuple(r for r in write_roles if r in access_roles)
     note = note_repository.create_note(
@@ -68,7 +73,12 @@ def create_note_from_output(payload: NoteFromOutputCreate, user: AuthenticatedUs
     if output is None or output.user_id != user.id:
         raise HTTPException(status_code=404, detail="Archived LLM output not found.")
     access_roles = _validate_access_roles(_roles_for_create(payload, user), user)
-    write_roles = _validate_access_roles(payload.write_roles if payload.write_roles else [], user) if payload.write_roles else access_roles
+    # An explicit empty selection means "read-only sharing"; only an omitted
+    # field falls back to "viewers can also edit" for backward compatibility.
+    if "write_roles" in payload.model_fields_set:
+        write_roles = _validate_role_names(payload.write_roles, user)
+    else:
+        write_roles = access_roles
     write_roles = tuple(r for r in write_roles if r in access_roles)
     note = note_repository.create_note_from_output(
         output_id=payload.output_id,
@@ -109,7 +119,10 @@ def list_notes(
     result = []
     for note in notes:
         nr = NoteRead.model_validate(note)
-        nr = nr.model_copy(update={"write_roles": list(note_repository.get_write_roles(note.id))})
+        nr = nr.model_copy(update={
+            "access_roles": list(note_repository.get_access_roles(note.id)),
+            "write_roles": list(note_repository.get_write_roles(note.id)),
+        })
         result.append(nr)
     return result
 
@@ -133,8 +146,8 @@ def update_note(note_id: NoteId, payload: NoteUpdate, user: AuthenticatedUser = 
         raise HTTPException(status_code=403, detail="You do not have write permission for this note.")
     access_roles = (_validate_access_roles(payload.access_roles, user)
                     if "access_roles" in payload.model_fields_set else None)
-    write_roles = (_validate_access_roles(payload.write_roles, user)
-                    if payload.write_roles is not None else None)
+    write_roles = (_validate_role_names(payload.write_roles, user)
+                    if "write_roles" in payload.model_fields_set else None)
     if write_roles is not None and access_roles is not None:
         write_roles = tuple(r for r in write_roles if r in access_roles)
     elif write_roles is not None and access_roles is None:
@@ -228,16 +241,11 @@ def _can_write(note: note_repository.NoteRecord, user: AuthenticatedUser) -> boo
     return row is not None
 
 
-def _validate_access_roles(roles: list[str], user: AuthenticatedUser) -> tuple[str, ...]:
+def _validate_role_names(roles: list[str], user: AuthenticatedUser) -> tuple[str, ...]:
+    """Validate role names and the organization sharing policy, nothing else."""
     selected = tuple(dict.fromkeys(roles))
     if any(role not in {"director", "supervisor", "employee"} for role in selected):
         raise HTTPException(status_code=422, detail="Invalid recipients.")
-    if user.role == "director" and (
-        "director" not in selected or ("employee" in selected and "supervisor" not in selected)
-    ):
-        raise HTTPException(status_code=422, detail="A director shares with directors, then optionally supervisors and employees.")
-    if user.role == "supervisor" and not {"director", "supervisor"}.issubset(selected):
-        raise HTTPException(status_code=422, detail="Les notes d’un superviseur restent accessibles aux directeurs et superviseurs.")
     with open_database_connection() as connection:
         row = connection.execute(
             "SELECT sharing_policy FROM organizations WHERE id = %s",
@@ -246,6 +254,17 @@ def _validate_access_roles(roles: list[str], user: AuthenticatedUser) -> tuple[s
     allowed = (row[0] if row else {}).get(user.role, [])
     if any(role not in allowed for role in selected):
         raise HTTPException(status_code=403, detail="The organization's sharing policy refuses this recipient.")
+    return selected
+
+
+def _validate_access_roles(roles: list[str], user: AuthenticatedUser) -> tuple[str, ...]:
+    selected = _validate_role_names(roles, user)
+    if user.role == "director" and (
+        "director" not in selected or ("employee" in selected and "supervisor" not in selected)
+    ):
+        raise HTTPException(status_code=422, detail="A director shares with directors, then optionally supervisors and employees.")
+    if user.role == "supervisor" and not {"director", "supervisor"}.issubset(selected):
+        raise HTTPException(status_code=422, detail="Les notes d’un superviseur restent accessibles aux directeurs et superviseurs.")
     return selected
 
 

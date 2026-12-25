@@ -95,7 +95,7 @@ def get_ollama_settings() -> OllamaSettings:
 
     base_url = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip()
     model = os.getenv("OLLAMA_MODEL", "qwen2.5:3b").strip()
-    fallback_model = os.getenv("OLLAMA_FALLBACK_MODEL", "qwen3:1.7b").strip()
+    fallback_model = os.getenv("OLLAMA_FALLBACK_MODEL", "").strip()
     keep_alive = os.getenv("OLLAMA_KEEP_ALIVE", "0").strip()
     timeout_seconds = float(os.getenv("LLM_TIMEOUT_SECONDS", "120"))
     tool_timeout_seconds = float(os.getenv("OLLAMA_TOOL_TIMEOUT_SECONDS", "300"))
@@ -107,9 +107,8 @@ def get_ollama_settings() -> OllamaSettings:
     allowed_models = [entry.strip() for entry in raw_allowed.split(",") if entry.strip()]
     if not allowed_models:
         allowed_models = [model]
-        for extra in (fallback_model, "dolphin-mistral:7b-v2.8"):
-            if extra and extra not in allowed_models:
-                allowed_models.append(extra)
+        if fallback_model and fallback_model not in allowed_models:
+            allowed_models.append(fallback_model)
     if model not in allowed_models:
         allowed_models.insert(0, model)
 

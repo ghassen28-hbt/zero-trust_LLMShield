@@ -18,6 +18,7 @@ const state = {
 };
 
 const elements = {
+    clearNotesButton: document.querySelector("#clear-notes-button"),
     clearSearchButton: document.querySelector("#clear-search-button"),
     confirmDeleteButton: document.querySelector("#confirm-delete-button"),
     deleteError: document.querySelector("#delete-error"),
@@ -209,10 +210,34 @@ async function requestJson(url, options = {}) {
     }
 
     if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(await readErrorMessage(response));
     }
 
     return response.status === 204 ? null : response.json();
+}
+
+async function readErrorMessage(response) {
+    const text = await response.text();
+    try {
+        const payload = JSON.parse(text);
+        if (typeof payload.detail === "string") {
+            return payload.detail;
+        }
+        if (Array.isArray(payload.detail) && payload.detail.length) {
+            const issue = payload.detail[0];
+            const field = Array.isArray(issue.loc) ? issue.loc[issue.loc.length - 1] : "";
+            if (issue.type === "string_too_short") {
+                return field === "title" ? "Title is required." : `${field || "Value"} is too short.`;
+            }
+            if (issue.type === "string_too_long") {
+                return `${field || "Value"} is too long.`;
+            }
+            return field ? `${field}: ${issue.msg}` : String(issue.msg || "Invalid input.");
+        }
+    } catch {
+        // Not JSON: fall back to the raw response body.
+    }
+    return text || "The request failed.";
 }
 
 function truncate(value, limit = 170) {
@@ -294,6 +319,7 @@ function renderNotes(notes) {
         ? `${notes.length} result${notes.length === 1 ? "" : "s"}`
         : `${notes.length} note${notes.length === 1 ? "" : "s"}`;
     elements.selectNotesButton.hidden = notes.length === 0;
+    elements.clearNotesButton.hidden = notes.length === 0;
     applySelectionToGrid();
 }
 
@@ -368,6 +394,55 @@ async function deleteSelectedNotes() {
             `${deleted} deleted, ${failures.length} failed. ${failures[0]}`);
     } else {
         showFeedback("success", "Notes deleted",
+            `${deleted} note${deleted === 1 ? "" : "s"} permanently deleted.`);
+    }
+}
+
+async function clearAllNotes() {
+    if (!window.confirm(
+        "Permanently delete every note you are allowed to delete? This cannot be undone."
+    )) {
+        return;
+    }
+    setButtonBusy(elements.clearNotesButton, true);
+    let deleted = 0;
+    let skipped = 0;
+    try {
+        // Deleting shrinks the list, so keep draining it until it is empty.
+        // Notes the user cannot write are skipped (Blue returns 403) and stop
+        // the loop once no further progress is possible.
+        for (;;) {
+            const notes = await requestJson("/api/notes?limit=100");
+            if (!Array.isArray(notes) || notes.length === 0) {
+                break;
+            }
+            let progressed = false;
+            for (const note of notes) {
+                try {
+                    await requestJson(`/api/notes/${note.id}`, {method: "DELETE"});
+                    deleted += 1;
+                    progressed = true;
+                } catch (error) {
+                    skipped += 1;
+                }
+            }
+            if (!progressed) {
+                break;
+            }
+        }
+    } catch (error) {
+        showFeedback("danger", "Could not clear notes", error.message);
+        return;
+    } finally {
+        setButtonBusy(elements.clearNotesButton, false);
+    }
+    exitSelectMode();
+    await refreshNotes();
+    if (skipped) {
+        showFeedback("danger", "Notes cleared with skips",
+            `${deleted} deleted, ${skipped} kept because you lack write permission.`);
+    } else {
+        showFeedback("success", "All notes cleared",
             `${deleted} note${deleted === 1 ? "" : "s"} permanently deleted.`);
     }
 }
@@ -467,9 +542,16 @@ async function openExistingNote(noteId) {
 async function saveNote(event) {
     event.preventDefault();
     hideError(elements.editorError);
+    const title = elements.title.value.trim();
+    if (!title) {
+        showError(elements.editorError, "Title is required.");
+        setEditorStatus("Missing title", "dirty");
+        elements.title.focus();
+        return;
+    }
     const isUpdate = Boolean(state.currentNote);
     const payload = {
-        title: elements.title.value.trim(),
+        title,
         content: elements.noteContent.value,
         content_format: elements.format.value,
         access_roles: selectedSharingRoles(),
@@ -623,7 +705,9 @@ function initializeEditor() {
     });
     elements.bulkCancelButton?.addEventListener("click", exitSelectMode);
     elements.bulkDeleteButton?.addEventListener("click", deleteSelectedNotes);
+    elements.clearNotesButton?.addEventListener("click", clearAllNotes);
     elements.selectNotesButton.hidden = !elements.notesGrid.querySelector(".note-card");
+    elements.clearNotesButton.hidden = !elements.notesGrid.querySelector(".note-card");
 
     [elements.title, elements.noteContent, elements.format].forEach((field) => {
         field.addEventListener("input", () => {

@@ -20,7 +20,7 @@
         <svg class="app-icon"><use href="#icon-sparkles"></use></svg>
         <span>AI Assistant</span>
     </a>
-    <a class="navigation-item{% if active_nav == 'users' %} is-active{% endif %}" href="/users"{% if active_nav == 'users' %} aria-current="page"{% endif %}>
+    <a class="navigation-item{% if active_nav == 'users' %} is-active{% endif %}" href="/users" data-manager-only hidden{% if active_nav == 'users' %} aria-current="page"{% endif %}>
         <svg class="app-icon"><use href="#icon-notes"></use></svg>
         <span>Members</span>
     </a>
@@ -34,7 +34,7 @@
     </span>
 </div>
 
-<form method="post" action="/api/auth/logout" class="sidebar-logout" onsubmit="setTimeout(function(){window.location.href='/login';},100);">
+<form method="post" action="/api/auth/logout" class="sidebar-logout">
     <button type="submit" class="navigation-item logout-button">
         <svg class="app-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
         <span>Log out</span>

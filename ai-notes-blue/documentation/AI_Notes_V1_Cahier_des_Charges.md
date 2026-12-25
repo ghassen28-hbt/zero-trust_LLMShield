@@ -191,7 +191,7 @@ La qualité visuelle et l'expérience utilisateur constituent une **exigence de 
 | **psycopg 3** | Requêtes paramétrées et accès DB |
 | **Ollama** | Exécution locale d'un modèle LLM |
 | **`qwen2.5:3b`** | Modèle de référence |
-| **`qwen3:1.7b`** | Solution de secours si nécessaire |
+| **`qwen2.5:3b`** | Modèle unique verrouillé (pas de fallback) |
 | **HTTPX** | Appels HTTP contrôlés et communication avec Ollama |
 | **Docker Compose** | Démarrage reproductible, surtout pour PostgreSQL |
 | **Git** | Historique des changements |

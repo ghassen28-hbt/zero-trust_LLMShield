@@ -32,10 +32,28 @@ function Assert-Prerequisites {
     if ($missing.Count) {
         throw "Missing configuration:`n  " + ($missing -join "`n  ")
     }
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     docker info *> $null
-    if ($LASTEXITCODE -ne 0) {
+    $dockerOk = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prevEap
+    if (-not $dockerOk) {
         throw "Docker Desktop is not running. Start it first."
     }
+}
+
+function Invoke-Docker {
+    # BuildKit writes progress to stderr; under $ErrorActionPreference = "Stop"
+    # Windows PowerShell turns that into a terminating NativeCommandError even
+    # when the build succeeds. Merge stderr into plain host output and rely on
+    # $LASTEXITCODE for the real result.
+    param([string[]]$DockerArgs)
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & docker @DockerArgs 2>&1 | ForEach-Object { Write-Host "$_" }
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    return $code
 }
 
 function Start-Blue {
@@ -43,8 +61,8 @@ function Start-Blue {
     Push-Location $Blue
     try {
         # The dashboard override must always be included or the Shield port is dropped.
-        docker compose -f docker-compose.yml -f compose.dashboard.yml up -d --build
-        if ($LASTEXITCODE -ne 0) { throw "Blue compose up failed." }
+        $code = Invoke-Docker -DockerArgs @("compose", "-f", "docker-compose.yml", "-f", "compose.dashboard.yml", "up", "-d", "--build")
+        if ($code -ne 0) { throw "Blue compose up failed." }
     } finally { Pop-Location }
 }
 
@@ -52,8 +70,8 @@ function Start-Red {
     Write-Host "== Starting RED (vulnerable lab, http://127.0.0.1:8002) ==" -ForegroundColor Yellow
     Push-Location $Red
     try {
-        docker compose up -d --build
-        if ($LASTEXITCODE -ne 0) { throw "Red compose up failed." }
+        $code = Invoke-Docker -DockerArgs @("compose", "up", "-d", "--build")
+        if ($code -ne 0) { throw "Red compose up failed." }
     } finally { Pop-Location }
 }
 
@@ -61,9 +79,9 @@ function Stop-Stack([string]$Name, [string]$Path, [string[]]$ComposeFiles) {
     Write-Host "== Stopping $Name (volumes preserved) ==" -ForegroundColor Gray
     Push-Location $Path
     try {
-        $args = @("compose") + ($ComposeFiles | ForEach-Object { "-f", $_ }) + @("down")
-        docker @args
-        if ($LASTEXITCODE -ne 0) { Write-Warning "$Name stop reported an error (canary containers attached to its network are fine)." }
+        $dockerArgs = @("compose") + ($ComposeFiles | ForEach-Object { "-f", $_ }) + @("down")
+        $code = Invoke-Docker -DockerArgs $dockerArgs
+        if ($code -ne 0) { Write-Warning "$Name stop reported an error (canary containers attached to its network are fine)." }
     } finally { Pop-Location }
 }
 
@@ -76,7 +94,7 @@ function Test-Health([string]$Url) {
 
 function Show-Status {
     Write-Host "`n== Containers ==" -ForegroundColor White
-    docker ps --filter "name=ai-notes-" --format "  {{.Names}}  {{.Status}}"
+    Invoke-Docker -DockerArgs @("ps", "--filter", "name=ai-notes-", "--format", "  {{.Names}}  {{.Status}}") | Out-Null
     Write-Host "`n== Health ==" -ForegroundColor White
     $blueOk = Test-Health "http://localhost:8001/health"
     $redOk = Test-Health "http://127.0.0.1:8002/health"

@@ -1,124 +1,92 @@
-# AI Notes Red / Blue + LLMShield
+# LLMShield — AI Notes Red vs. Blue
 
-**Project 14 — Zero-Trust Validation of LLM Outputs** (Master SSI)
+**Project 14 · Zero-Trust Validation of LLM Outputs · Master SSI**
 
-A Red-vs-Blue prototype: Red is an intentionally vulnerable AI notes app, Blue is the hardened twin, and LLMShield is an independent security engine. Demonstrates defending against LLM-driven XSS, SSRF, and second-order SQLi.
+LLMShield is a local security lab built around two versions of an AI notes app. **Red** is intentionally vulnerable and provides the baseline. **Blue** uses the same local Ollama model (`qwen2.5:3b`) and applies deterministic checks before untrusted content reaches sensitive operations. **LLMShield** is the independent guard and audit service.
 
----
+> Run this lab locally with synthetic data. Do not expose Red to a shared network or the internet.
 
-## Quick Start
+## What the lab demonstrates
 
-### Prerequisites
-- Docker Desktop (running)
-- Python 3.12+
-- Ollama (with models `qwen2.5:3b` and `qwen3:1.7b`)
+| Scenario | Blue defense | Verification |
+| --- | --- | --- |
+| **S1 · Stored XSS** | Shield sanitizes HTML with an `nh3` allowlist before storage. Blue renders plain notes as text. | The harness compares stored content. Browser execution is a separate check. |
+| **S2 · SSRF** | Shield validates outbound destinations and redirects. Blue also applies network egress rules. | The harness checks responses and whether the internal canary received a request. |
+| **S3 · Second-order SQL injection** | Blue validates AI-extracted search filters and binds saved values as SQL parameters when replaying the search. | The harness checks replay responses for SQL errors or unexpected rows. |
 
-### Start everything
+Blue and Red run in separate Docker Compose stacks with separate PostgreSQL databases. Shield writes guard decisions and lab observations to SQLite and exposes an authenticated, server-rendered dashboard.
+
+## Run locally on Windows
+
+### First-time setup
+
+Install **Docker Desktop** with Linux containers and Docker Compose v2, **Python 3.12+**, and **Ollama**. Open Docker Desktop and Ollama, then run these commands from the repository root in PowerShell:
 
 ```powershell
-.\start.ps1
+ollama pull qwen2.5:3b
+
+Copy-Item ai-notes-blue/.env.example ai-notes-blue/.env
+Copy-Item ai-notes-red/.env.example ai-notes-red/.env
+python ai-notes-blue/scripts/init_secrets.py
+python llmshield/init_secrets.py
 ```
 
-This starts Docker (if needed), Ollama (if needed), both apps, and opens browser tabs.
+Run the copy commands only if the destination `.env` files do not already exist. Replace the example database passwords in both `.env` files (including their matching `DATABASE_URL` values), and set a unique `RED_LAB_PASSWORD` in `ai-notes-red/.env`.
 
-**Alternative (granular control):**
+On a fresh Blue database, create the first director **before** running `start.ps1`, which provisions the harness accounts. Start Blue and run its interactive bootstrap:
+
 ```powershell
-.\control.ps1 start          # both apps
-.\control.ps1 start -Mode blue  # only hardened app
-.\control.ps1 start -Mode red   # only vulnerable lab
-.\control.ps1 status           # check health + URLs
-.\control.ps1 stop            # stop (volumes preserved)
+.\control.ps1 start -Mode blue
+docker compose -f ai-notes-blue/docker-compose.yml -f ai-notes-blue/compose.dashboard.yml exec app python -m backend.bootstrap_admin
 ```
 
-**Double-click** `start.cmd` / `stop.cmd` to run without a terminal.
+Use `director@blue.local` for the demo and choose a local password of at least 12 characters. Red creates its demo account automatically on startup.
 
-### URLs & Credentials
+### Start, check, and stop
 
-| App | URL | Login |
-|-----|-----|-------|
-| Blue (hardened) | http://localhost:8001 | `director@blue.local` / (see .secrets/blue_director.txt) |
-| Red (vulnerable) | http://127.0.0.1:8002 | `lab@red.local` / (see .env RED_LAB_PASSWORD) |
-| Shield Dashboard | http://127.0.0.1:8010/dashboard | `audit` / (token in `llmshield/.secrets/audit_token`) |
-
-> **Important:** Use `localhost` for Blue and `127.0.0.1` for Red. Cookies are host-scoped — do not swap.
-
-### SSRF Canary (optional, for demo)
 ```powershell
-docker run --rm -d --name red-internal --network ai-notes-red_default -p 127.0.0.1:9998:80 python:3.12-slim python -m http.server 80
-docker run --rm -d --name blue-internal --network ai-notes-blue_default -p 127.0.0.1:9999:80 python:3.12-slim python -m http.server 80
-powershell -File lab/populate_canaries.ps1
+.\start.ps1             # Start both apps and open browser tabs
+.\control.ps1 status    # Check service health and URLs
+.\stop.ps1              # Stop the lab and preserve data
 ```
 
----
+Use `.\start.ps1 -NoBrowser` to skip opening tabs. The launcher starts the internal SSRF canaries and provisions dedicated harness accounts. Avoid `docker compose down -v`, which deletes the local database and audit volumes.
 
-## Project Structure
+| Service | URL | Sign-in |
+| --- | --- | --- |
+| Blue | [localhost:8001](http://localhost:8001) | `director@blue.local` and the password chosen at bootstrap |
+| Red | [127.0.0.1:8002](http://127.0.0.1:8002) | `lab@red.local` and `RED_LAB_PASSWORD` from `ai-notes-red/.env` |
+| Shield | [127.0.0.1:8010/dashboard](http://127.0.0.1:8010/dashboard) | Basic auth: `audit` and the token from `llmshield/.secrets/audit_token` |
 
-```
-zero-trust_LLMShield/
-├── ai-notes-blue/          # Hardened app (Blue)
-│   ├── backend/            # FastAPI + LLMShield guards
-│   ├── static/             # Frontend (JS, CSS)
-│   ├── templates/          # Jinja2 templates
-│   ├── database/           # PostgreSQL schema
-│   └── docker-compose.yml
-├── ai-notes-red/           # Vulnerable lab (Red)
-│   ├── backend/            # FastAPI (no guards)
-│   └── docker-compose.yml
-├── llmshield/              # Independent security engine
-│   ├── guards/             # HTML sanitizer, SSRF guard, filter guard
-│   ├── dashboard.py        # Audit dashboard
-│   └── api.py              # Guard API endpoints
-├── lab/                    # Test scripts, harness, results
-│   ├── TEST_CHEATSHEET.md  # All test prompts & payloads
-│   ├── harness/runner.py   # Automated ASR harness
-│   └── manual_test_plan.md
-├── start.ps1 / stop.ps1 / control.ps1
-└── README.md
-```
+Use `localhost` for Blue and `127.0.0.1` for Red so their browser sessions stay separate.
 
----
+## Verification and results
 
-## What's Being Demonstrated
+On the dashboard, **Recent decisions** shows individual guard calls. **Lab Verification** and **Run History** show measured outcomes when the audit store contains lab observations. A guard’s `ALLOW`, `SANITIZE`, or `DENY` verdict alone does not establish whether an attack succeeded.
 
-| Vulnerability | Red (vulnerable) | Blue (hardened) |
-|---|---|---|
-| Stored XSS | Payloads stored raw, execute in browser | Sanitized pre-storage, 0 executions |
-| SSRF | Internal services fetched (canary, localhost) | 403, canary stays silent |
-| 2nd-order SQLi | Stored keyword reaches SQL parser (500) | Parameterized, 0 rows |
-| Excessive agency | Writes execute immediately | Proposal + human confirmation |
-| Cross-tenant access | Any user reads/deletes any note | 404/403, scoped |
-| CSRF | No protection | Double-submit token required |
-| Invite codes | Fixed `1111`/`2222`/`3333` | Random expiring tokens |
+### Recorded run · 14 December 2026
 
----
+Run `run-20261214-123633-58150f` recorded **154 observations**. The table uses the dashboard’s measured-trial denominators; benign controls, unreachable targets, and test errors are excluded from attack success rate (ASR).
 
-## Key Files
+| Scenario | Red ASR | Blue ASR |
+| --- | ---: | ---: |
+| Stored XSS (storage only) | 100% (24/24) | 0% (0/23) |
+| SSRF | 100% (18/18) | 0% (0/19) |
+| Second-order SQL injection | 100% (27/27) | 0% (0/27) |
 
-- **`VULNERABILITY_REPORT.md`** — 10 findings (V1–V10) with CWE/OWASP mapping, PoC, remediation
-- **`DEMO_SCRIPT.md`** — 10-minute timed live demo runbook
-- **`lab/TEST_CHEATSHEET.md`** — All test prompts, payloads, credentials, and expected results
-- **`lab/manual_test_plan.md`** — Manual test plan (T1–T5)
-- **`lab/manual_test_results.md`** — All test results + LLM compliance experiments
-- **`FINAL_AUDIT.md`** — Completion matrix (R1–R13)
-- **`PROJECT14_ASSIGNMENT_MAP.md`** — Requirements map, threat model, slide outline
+All five Blue benign controls passed. One Blue XSS note creation returned HTTP 503 and was excluded from the measured trials. Latency in the run report is end-to-end probe time; dashboard guard latency measures the security decision separately. These results describe the tested corpus on the local lab.
 
----
+## Repository guide
 
-## Credential Rotation
+| Path | Contents |
+| --- | --- |
+| [`ai-notes-blue/`](ai-notes-blue/) | Hardened FastAPI app, UI, PostgreSQL schema, and Compose configuration |
+| [`ai-notes-red/`](ai-notes-red/) | Intentionally vulnerable baseline |
+| [`llmshield/`](llmshield/) | Guard API, policies, audit storage, and dashboard |
+| [`lab/harness/`](lab/harness/) | Verification harness, run instructions, and results |
+| [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) · [`DEMO_GUIDE.md`](DEMO_GUIDE.md) | Live-demo runbook and walkthrough |
+| [`PRESENTATION.md`](PRESENTATION.md) · [`PROJECT14_ASSIGNMENT_MAP.md`](PROJECT14_ASSIGNMENT_MAP.md) | Presentation outline and assignment mapping |
 
-> **Note:** Lab credentials were previously committed to Git history (commit 9208a65).
-> Although they have been removed from tracked files, they remain in Git history.
-> For production use, rotate all credentials:
-> - Blue director password (i-notes-blue/.secrets/blue_director.txt)
-> - Red lab password (i-notes-red/.env → RED_LAB_PASSWORD)
-> - Shield audit token and service token (llmshield/.secrets/)
-> - Database passwords
->
-> In this lab environment, rotation is recommended but not critical.
+## Credentials and Git history
 
-## Notes
-
-- **Never** use `docker compose down -v` (preserves DB volumes)
-- Blue uses a non-superuser DB role; schema changes are additive
-- Red is intentionally vulnerable — do not deploy outside the lab
-- Canary containers: `docker rm -f red-internal blue-internal` to clean up
+Keep `.env` files, `.secrets/`, and local databases out of commits. Earlier commits contained lab credentials; treat those values as exposed and generate fresh credentials for your local setup. Removing a file from the current checkout does not remove it from Git history.
